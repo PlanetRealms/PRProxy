@@ -12,11 +12,12 @@ public class TwoFactorAuthCommandListener {
 
     @Subscribe(priority = 32_767)
     private void onCommand(CommandExecuteEvent event) {
-        System.out.println("EVENT");
         if (!(event.getCommandSource() instanceof Player player)) return;
-        System.out.println("PLAYER");
         if (!manager.has(player.getUniqueId())) return;
-        System.out.println("IS IN 2FA SETUP");
+
+        // ALLOW 2FA COMMANDS
+        if (event.getCommand().startsWith("2fa")) return;
+
         // CHECK IF PLAYER HAS 2FA SETUP ON NOW AND BLOCK THE EVENT
         event.setResult(CommandExecuteEvent.CommandResult.denied());
     }
