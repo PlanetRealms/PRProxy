@@ -109,9 +109,11 @@ public class MLPProxy {
         this.localEventRegistry.subscribe(Proxy2FAVerifyStartEvent.class, new Proxy2FAVerifyStartListener(twoFactorAuthManager));
         this.localEventRegistry.subscribe(Proxy2FAVerifySuccessEvent.class, new Proxy2FAVerifySuccessListener(twoFactorAuthManager));
 
-        this.rabbitListener.registerEventConstructor("2fa_verify_start", data -> new Proxy2FAVerifyStartEvent(
-                UUID.fromString(JsonParser.parseString(data).getAsJsonObject().get("playerId").getAsString())
-        ));
+        this.rabbitListener.registerEventConstructor("2fa_verify_start", data ->
+                new Proxy2FAVerifyStartEvent(
+                        UUID.fromString(JsonParser.parseString(data).getAsJsonObject().get("playerId").getAsString())
+                )
+        );
         this.rabbitListener.registerEventConstructor("2fa_verify_success", data -> new Proxy2FAVerifySuccessEvent(
                 UUID.fromString(JsonParser.parseString(data).getAsJsonObject().get("playerId").getAsString())
         ));
