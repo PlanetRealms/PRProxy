@@ -1,4 +1,4 @@
-package gg.mylittleplanet.proxy.two_factor_auth.event;
+package gg.mylittleplanet.proxy.core;
 
 import com.google.gson.Gson;
 import com.rabbitmq.client.Channel;
