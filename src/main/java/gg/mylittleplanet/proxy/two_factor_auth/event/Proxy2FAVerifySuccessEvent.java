@@ -1,6 +1,6 @@
-package gg.mylittleplanet.proxy.two_factor_auth.event.impl;
+package gg.mylittleplanet.proxy.two_factor_auth.event;
 
-import gg.mylittleplanet.proxy.two_factor_auth.event.ProxyEvent;
+import gg.mylittleplanet.proxy.core.ProxyEvent;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;

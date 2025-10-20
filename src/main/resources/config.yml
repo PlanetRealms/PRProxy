@@ -4,3 +4,4 @@ rabbitmq:
   username: guest
   password: guest
   events-exchange: mylittleplanet.2fa_events
+  skyblock-events-exchange: mylittleplanet.proxy.events

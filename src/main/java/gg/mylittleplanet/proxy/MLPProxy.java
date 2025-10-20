@@ -19,11 +19,12 @@ import gg.mylittleplanet.event.impl.rabbitmq.RabbitManager;
 import gg.mylittleplanet.event.registry.EventRegistry;
 import gg.mylittleplanet.event.registry.SimpleEventRegistry;
 import gg.mylittleplanet.proxy.config.ConfigManager;
+import gg.mylittleplanet.proxy.skyblock.listener.PlayerConnectionListener;
 import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
-import gg.mylittleplanet.proxy.two_factor_auth.event.ProxyEvent;
-import gg.mylittleplanet.proxy.two_factor_auth.event.ProxyEventBus;
-import gg.mylittleplanet.proxy.two_factor_auth.event.impl.Proxy2FAVerifyStartEvent;
-import gg.mylittleplanet.proxy.two_factor_auth.event.impl.Proxy2FAVerifySuccessEvent;
+import gg.mylittleplanet.proxy.core.ProxyEvent;
+import gg.mylittleplanet.proxy.core.ProxyEventBus;
+import gg.mylittleplanet.proxy.two_factor_auth.event.Proxy2FAVerifyStartEvent;
+import gg.mylittleplanet.proxy.two_factor_auth.event.Proxy2FAVerifySuccessEvent;
 import gg.mylittleplanet.proxy.two_factor_auth.listener.Proxy2FAVerifyStartListener;
 import gg.mylittleplanet.proxy.two_factor_auth.listener.Proxy2FAVerifySuccessListener;
 import gg.mylittleplanet.proxy.two_factor_auth.listener.TwoFactorAuthCommandListener;
@@ -55,6 +56,7 @@ public class MLPProxy {
     private RabbitManager rabbitManager;
     private EventBus<ProxyEvent> localEventBus;
     private ProxyEventBus proxyEventBus;
+    private ProxyEventBus skyblockEventBus;
     private RabbitListener<ProxyEvent> rabbitListener;
 
     private final TwoFactorAuthManager twoFactorAuthManager = new TwoFactorAuthManager();
@@ -81,6 +83,7 @@ public class MLPProxy {
         this.initializeMessageQueue();
 
         proxy.getEventManager().register(this, new TwoFactorAuthCommandListener(twoFactorAuthManager));
+        proxy.getEventManager().register(this, new PlayerConnectionListener());
     }
 
     private void initializeMessageQueue() {
@@ -104,6 +107,11 @@ public class MLPProxy {
 
         final String exchange = rabbitConfig.node("events-exchange").getString();
         this.proxyEventBus = new ProxyEventBus(exchange, gson, rabbitManager.getChannel(), serverId);
+
+        final String skyblockExchange = rabbitConfig.node("skyblock-events-exchange").getString();
+        this.skyblockEventBus = new ProxyEventBus(skyblockExchange, gson, rabbitManager.getChannel(), serverId);
+
+
         this.rabbitListener = new RabbitListener<>(rabbitManager.getChannel(), gson, localEventBus, serverId);
 
         this.localEventRegistry.subscribe(Proxy2FAVerifyStartEvent.class, new Proxy2FAVerifyStartListener(twoFactorAuthManager));
@@ -119,10 +127,15 @@ public class MLPProxy {
         ));
 
         try {
-            final String queueName = serverId + ".events";
+            // FIXME make a common method
+            final String queueName = serverId + ".2fa_events";
             this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange);
             // all events will also be run asynchronously in their respective listeners
             this.rabbitListener.startListening(queueName);
+
+            final String skyblockQueueName = serverId + ".proxy_events";
+            this.rabbitManager.declareAndBindEphemeralQueue(skyblockQueueName, skyblockExchange);
+            this.rabbitListener.startListening(skyblockQueueName);
         } catch (IOException e) {
             logger.error("Error initializing RabbitMQ", e);
         }

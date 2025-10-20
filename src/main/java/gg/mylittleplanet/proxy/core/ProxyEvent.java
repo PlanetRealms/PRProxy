@@ -1,4 +1,4 @@
-package gg.mylittleplanet.proxy.two_factor_auth.event;
+package gg.mylittleplanet.proxy.core;
 
 import gg.mylittleplanet.event.impl.rabbitmq.RabbitEvent;
 import gg.mylittleplanet.proxy.MLPProxy;
