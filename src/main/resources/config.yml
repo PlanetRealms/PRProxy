@@ -3,5 +3,6 @@ rabbitmq:
   port: 5672
   username: guest
   password: guest
-  events-exchange: mylittleplanet.2fa_events
-  skyblock-events-exchange: mylittleplanet.proxy.events
+  events-exchange:
+    TWO_FACTOR_AUTH: mylittleplanet.2fa_events
+    SKYBLOCK: mylittleplanet.proxy.events

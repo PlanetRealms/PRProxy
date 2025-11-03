@@ -3,17 +3,16 @@ package gg.mylittleplanet.proxy.two_factor_auth.listener;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.command.CommandExecuteEvent;
 import com.velocitypowered.api.proxy.Player;
-import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
-import lombok.RequiredArgsConstructor;
+import gg.mylittleplanet.proxy.MLPProxy;
+import gg.mylittleplanet.proxy.core.annotations.MLPListener;
 
-@RequiredArgsConstructor
+@MLPListener
 public class TwoFactorAuthCommandListener {
-    private final TwoFactorAuthManager manager;
 
     @Subscribe(priority = 32_767)
     private void onCommand(CommandExecuteEvent event) {
         if (!(event.getCommandSource() instanceof Player player)) return;
-        if (!manager.has(player.getUniqueId())) return;
+        if (!MLPProxy.INSTANCE.getTwoFactorAuthManager().has(player.getUniqueId())) return;
 
         // ALLOW 2FA COMMANDS
         if (event.getCommand().startsWith("2fa")) return;
