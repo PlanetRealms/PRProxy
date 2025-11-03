@@ -2,7 +2,6 @@ package gg.mylittleplanet.proxy;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonParser;
 import com.google.inject.Inject;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
@@ -11,6 +10,7 @@ import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import gg.mylittleplanet.commons.MLPCommons;
 import gg.mylittleplanet.commons.file.FileLoader;
+import gg.mylittleplanet.event.EventSubscriber;
 import gg.mylittleplanet.event.EventSubscription;
 import gg.mylittleplanet.event.bus.EventBus;
 import gg.mylittleplanet.event.bus.SimpleEventBus;
@@ -19,23 +19,25 @@ import gg.mylittleplanet.event.impl.rabbitmq.RabbitManager;
 import gg.mylittleplanet.event.registry.EventRegistry;
 import gg.mylittleplanet.event.registry.SimpleEventRegistry;
 import gg.mylittleplanet.proxy.config.ConfigManager;
-import gg.mylittleplanet.proxy.skyblock.listener.PlayerConnectionListener;
+import gg.mylittleplanet.proxy.core.ProxyEventBusType;
+import gg.mylittleplanet.proxy.core.annotations.reflection.MLPAnnotationsReflection;
+import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyRequestServerInfoEvent;
+import gg.mylittleplanet.proxy.skyblock.planet.ProxyPlanetManager;
+import gg.mylittleplanet.proxy.skyblock.redirect.RedirectedPlayerManager;
+import gg.mylittleplanet.proxy.skyblock.server.ProxyServerManager;
 import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
 import gg.mylittleplanet.proxy.core.ProxyEvent;
 import gg.mylittleplanet.proxy.core.ProxyEventBus;
-import gg.mylittleplanet.proxy.two_factor_auth.event.Proxy2FAVerifyStartEvent;
-import gg.mylittleplanet.proxy.two_factor_auth.event.Proxy2FAVerifySuccessEvent;
-import gg.mylittleplanet.proxy.two_factor_auth.listener.Proxy2FAVerifyStartListener;
-import gg.mylittleplanet.proxy.two_factor_auth.listener.Proxy2FAVerifySuccessListener;
-import gg.mylittleplanet.proxy.two_factor_auth.listener.TwoFactorAuthCommandListener;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.spongepowered.configurate.ConfigurationNode;
 
 import java.io.IOException;
+import java.lang.reflect.Type;
 import java.nio.file.Path;
-import java.util.UUID;
+import java.util.EnumMap;
+import java.util.Map;
 
 @Plugin(id = "mlpproxy", name = "MLPProxy", version = BuildConstants.VERSION)
 @Getter
@@ -55,11 +57,13 @@ public class MLPProxy {
     private final EventRegistry<ProxyEvent> localEventRegistry = new SimpleEventRegistry<>(ProxyEvent.class);
     private RabbitManager rabbitManager;
     private EventBus<ProxyEvent> localEventBus;
-    private ProxyEventBus proxyEventBus;
-    private ProxyEventBus skyblockEventBus;
+    private Map<ProxyEventBusType, ProxyEventBus> eventBusMap = new EnumMap<>(ProxyEventBusType.class);
     private RabbitListener<ProxyEvent> rabbitListener;
 
     private final TwoFactorAuthManager twoFactorAuthManager = new TwoFactorAuthManager();
+    private final ProxyPlanetManager proxyPlanetManager = new ProxyPlanetManager();
+    private final ProxyServerManager proxyServerManager = new ProxyServerManager();
+    private final RedirectedPlayerManager redirectedPlayerManager = new RedirectedPlayerManager();
 
     @Inject
     public MLPProxy(ProxyServer proxy, @DataDirectory Path dataDir, Logger logger) {
@@ -72,18 +76,17 @@ public class MLPProxy {
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent event) {
         COMMONS = MLPCommons.init(new MLPCommons(Runnable::run));
-        this.gson = new GsonBuilder()
+        final GsonBuilder builder = new GsonBuilder()
                 .serializeNulls()
-                .enableComplexMapKeySerialization()
-                .create();
+                .enableComplexMapKeySerialization();
+        MLPAnnotationsReflection.registerGsonAdapters(this, this.getClass().getPackageName(), builder);
+        this.gson = builder.create();
+
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
         this.configManager = new ConfigManager(fileLoader);
         this.config = configManager.getConfig(dataDir.resolve("config.yml").toFile());
 
         this.initializeMessageQueue();
-
-        proxy.getEventManager().register(this, new TwoFactorAuthCommandListener(twoFactorAuthManager));
-        proxy.getEventManager().register(this, new PlayerConnectionListener());
     }
 
     private void initializeMessageQueue() {
@@ -104,40 +107,48 @@ public class MLPProxy {
             }
         };
         this.localEventBus = new SimpleEventBus<>(localEventRegistry, exceptionHandler);
-
-        final String exchange = rabbitConfig.node("events-exchange").getString();
-        this.proxyEventBus = new ProxyEventBus(exchange, gson, rabbitManager.getChannel(), serverId);
-
-        final String skyblockExchange = rabbitConfig.node("skyblock-events-exchange").getString();
-        this.skyblockEventBus = new ProxyEventBus(skyblockExchange, gson, rabbitManager.getChannel(), serverId);
-
-
         this.rabbitListener = new RabbitListener<>(rabbitManager.getChannel(), gson, localEventBus, serverId);
 
-        this.localEventRegistry.subscribe(Proxy2FAVerifyStartEvent.class, new Proxy2FAVerifyStartListener(twoFactorAuthManager));
-        this.localEventRegistry.subscribe(Proxy2FAVerifySuccessEvent.class, new Proxy2FAVerifySuccessListener(twoFactorAuthManager));
+        MLPAnnotationsReflection.registerProxyEvents(this, this.getClass().getPackageName());
+        MLPAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
 
-        this.rabbitListener.registerEventConstructor("2fa_verify_start", data ->
-                new Proxy2FAVerifyStartEvent(
-                        UUID.fromString(JsonParser.parseString(data).getAsJsonObject().get("playerId").getAsString())
-                )
-        );
-        this.rabbitListener.registerEventConstructor("2fa_verify_success", data -> new Proxy2FAVerifySuccessEvent(
-                UUID.fromString(JsonParser.parseString(data).getAsJsonObject().get("playerId").getAsString())
-        ));
+        for (ProxyEventBusType busType : ProxyEventBusType.values())
+            this.registerEventBus(busType, rabbitConfig);
+
+        this.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyRequestServerInfoEvent());
+    }
+
+    private void registerEventBus(ProxyEventBusType busType, ConfigurationNode rabbitConfig) {
+        final String exchange = rabbitConfig.node("events-exchange").node(busType.name()).getString();
+        if (exchange == null) return;
+
+        final ProxyEventBus eventBus = new ProxyEventBus(exchange, this.gson, this.rabbitManager.getChannel(), this.serverId);
 
         try {
-            // FIXME make a common method
-            final String queueName = serverId + ".2fa_events";
+            final String queueName = this.serverId + busType.getQueueNameSuffix();
             this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange);
-            // all events will also be run asynchronously in their respective listeners
             this.rabbitListener.startListening(queueName);
-
-            final String skyblockQueueName = serverId + ".proxy_events";
-            this.rabbitManager.declareAndBindEphemeralQueue(skyblockQueueName, skyblockExchange);
-            this.rabbitListener.startListening(skyblockQueueName);
         } catch (IOException e) {
-            logger.error("Error initializing RabbitMQ", e);
+            this.logger.error("Error initializing RabbitMQ {} bus", busType.name(), e);
         }
+
+        this.eventBusMap.put(busType, eventBus);
+    }
+
+    public void registerEventConstructor(@NotNull String eventId, @NotNull Type type) {
+        System.out.println(eventId + " is being registered, " + type.getTypeName());
+        this.rabbitListener.registerEventConstructor(eventId, data -> {
+            System.out.println(data);
+                    return this.gson.fromJson(data, type);
+                }
+        );
+    }
+
+    public @NotNull ProxyEventBus getBus(@NotNull ProxyEventBusType busType) {
+        return this.eventBusMap.get(busType);
+    }
+
+    public <E extends ProxyEvent> void registerRemoteListener(@NotNull Class<?> eventType, @NotNull EventSubscriber<?> subscriber) {
+        this.localEventRegistry.subscribe((Class<E>) eventType, (EventSubscriber<E>) subscriber);
     }
 }

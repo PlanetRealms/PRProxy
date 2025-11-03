@@ -6,7 +6,7 @@ plugins {
     eclipse
     id("io.freefair.lombok") version "8.11"
     id("org.jetbrains.gradle.plugin.idea-ext") version "1.1.8"
-    id("com.github.johnrengelman.shadow") version "8.1.1"
+    id("com.gradleup.shadow") version "9.1.0"
 }
 
 group = "gg.mylittleplanet"
@@ -24,6 +24,7 @@ dependencies {
 
     implementation("gg.mylittleplanet:MLPCommons:0.1-SNAPSHOT:all")
     implementation("gg.mylittleplanet:MLPEvents:0.1-SNAPSHOT")
+    implementation("org.reflections:reflections:0.10.2")
 }
 
 val targetJavaVersion = 21
@@ -53,6 +54,10 @@ project.idea.project.settings.taskTriggers.afterSync(generateTemplates)
 project.eclipse.synchronizationTasks(generateTemplates)
 
 tasks {
+    shadowJar {
+        relocate("org.reflections", "gg.mylittleplanet.reflections")
+    }
+
     assemble {
         dependsOn(shadowJar)
     }

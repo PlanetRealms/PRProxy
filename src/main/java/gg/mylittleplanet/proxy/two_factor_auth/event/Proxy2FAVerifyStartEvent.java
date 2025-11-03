@@ -1,6 +1,7 @@
 package gg.mylittleplanet.proxy.two_factor_auth.event;
 
 import gg.mylittleplanet.proxy.core.ProxyEvent;
+import gg.mylittleplanet.proxy.core.annotations.MLPProxyEvent;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -13,11 +14,7 @@ import java.util.UUID;
  */
 @RequiredArgsConstructor
 @Getter
+@MLPProxyEvent("2fa_verify_start")
 public class Proxy2FAVerifyStartEvent extends ProxyEvent {
     private final @NotNull UUID playerId;
-
-    @Override
-    public @NotNull String getEventId() {
-        return "2fa_verify_start";
-    }
 }

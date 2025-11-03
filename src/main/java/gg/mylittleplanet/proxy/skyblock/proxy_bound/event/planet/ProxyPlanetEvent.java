@@ -1,4 +1,4 @@
-package gg.mylittleplanet.proxy.skyblock.event;
+package gg.mylittleplanet.proxy.skyblock.proxy_bound.event.planet;
 
 import gg.mylittleplanet.proxy.core.ProxyEvent;
 import lombok.Getter;
@@ -9,8 +9,7 @@ import java.util.UUID;
 
 @RequiredArgsConstructor
 @Getter
-public abstract class ProxyPlayerConnectionEvent extends ProxyEvent {
+public abstract class ProxyPlanetEvent extends ProxyEvent {
 
-    private final @NotNull UUID playerId;
-    private final @NotNull String playerName;
+    private final @NotNull UUID planetId;
 }
