@@ -2,13 +2,17 @@ package gg.mylittleplanet.proxy.skyblock.backend_bound.listener;
 
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
+import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import gg.mylittleplanet.proxy.core.ProxyEventBus;
 import gg.mylittleplanet.proxy.core.ProxyEventBusType;
 import gg.mylittleplanet.proxy.core.annotations.MLPListener;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkJoinEvent;
+import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkPostJoinEvent;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkQuitEvent;
+import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerSwitchServerEvent;
 import gg.mylittleplanet.proxy.skyblock.redirect.RedirectedPlayerManager;
 import org.jetbrains.annotations.NotNull;
 
@@ -26,17 +30,44 @@ public class PlayerConnectionListener {
     public void onNetworkJoin(ServerPreConnectEvent event) {
         final Player player = event.getPlayer();
         final UUID playerId = player.getUniqueId();
-        if (event.getPreviousServer() != null) {
+        final String username = player.getUsername();
+
+        final ProxyEventBus bus = INSTANCE.getBus(ProxyEventBusType.SKYBLOCK);
+        final RegisteredServer previousServer = event.getPreviousServer();
+
+        if (previousServer != null) {
+            String targetServer = event.getOriginalServer().getServerInfo().getName();
             if (this.redirectedPlayerManager.has(playerId)) {
                 event.setResult(this.getResult(player));
+                targetServer = event.getResult().getServer()
+                        .map(registeredServer -> registeredServer.getServerInfo().getName())
+                        .orElse(null);
+
                 this.redirectedPlayerManager.remove(playerId);
             }
+
+            if (targetServer == null) return;
+
+            final String previousServerName = previousServer.getServerInfo().getName();
+            bus.post(new ProxyPlayerSwitchServerEvent(playerId, username, previousServerName, targetServer));
 
             return;
         }
 
-        INSTANCE.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyPlayerNetworkJoinEvent(playerId, player.getUsername()));
+        bus.post(new ProxyPlayerNetworkJoinEvent(playerId, username));
         event.setResult(this.getResult(player));
+    }
+
+    @Subscribe
+    public void onPostJoin(ServerPostConnectEvent event) {
+        final Player player = event.getPlayer();
+        final UUID playerId = player.getUniqueId();
+        final String username = player.getUsername();
+
+        if (event.getPreviousServer() != null) return;
+
+        final String targetServer = event.getPlayer().getCurrentServer().get().getServerInfo().getName();
+        INSTANCE.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyPlayerNetworkPostJoinEvent(playerId, username, targetServer));
     }
 
     @Subscribe
