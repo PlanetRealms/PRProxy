@@ -23,7 +23,6 @@ import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 @MLPListener
 public class PlayerConnectionListener {
-
     private final RedirectedPlayerManager redirectedPlayerManager = INSTANCE.getRedirectedPlayerManager();
 
     @Subscribe
@@ -37,11 +36,13 @@ public class PlayerConnectionListener {
 
         if (previousServer != null) {
             String targetServer = event.getOriginalServer().getServerInfo().getName();
+            boolean redirected = false;
             if (this.redirectedPlayerManager.has(playerId)) {
                 event.setResult(this.getResult(player));
                 targetServer = event.getResult().getServer()
                         .map(registeredServer -> registeredServer.getServerInfo().getName())
                         .orElse(null);
+                redirected = true;
 
                 this.redirectedPlayerManager.remove(playerId);
             }
@@ -49,7 +50,7 @@ public class PlayerConnectionListener {
             if (targetServer == null) return;
 
             final String previousServerName = previousServer.getServerInfo().getName();
-            bus.post(new ProxyPlayerSwitchServerEvent(playerId, username, previousServerName, targetServer));
+            bus.post(new ProxyPlayerSwitchServerEvent(playerId, username, previousServerName, targetServer, redirected));
 
             return;
         }

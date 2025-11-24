@@ -9,13 +9,15 @@ import org.jetbrains.annotations.NotNull;
 @Getter
 public abstract class ProxyEvent implements RabbitEvent {
     private final @NotNull String instanceId;
+    private final @NotNull String eventId;
 
     public ProxyEvent() {
         this.instanceId = MLPProxy.INSTANCE.getServerId();
+        this.eventId = this.getClass().getAnnotation(MLPProxyEvent.class).value();
     }
 
     @Override
-    public final @NotNull String getEventId() {
-        return this.getClass().getAnnotation(MLPProxyEvent.class).value();
+    public final @NotNull String getEventId() { // not using Lombok here, I want it to be final so no overrides
+        return this.eventId;
     }
 }
