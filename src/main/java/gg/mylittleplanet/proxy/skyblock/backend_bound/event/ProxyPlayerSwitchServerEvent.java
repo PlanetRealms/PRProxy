@@ -14,13 +14,16 @@ import java.util.UUID;
 public class ProxyPlayerSwitchServerEvent extends ProxyPlayerConnectionEvent {
     private final @NotNull String previousServer;
     private final @NotNull String targetServer;
+    private final boolean redirected;
 
     public ProxyPlayerSwitchServerEvent(@NotNull UUID playerId,
                                         @NotNull String playerName,
                                         @NotNull String previousServer,
-                                        @NotNull String targetServer) {
+                                        @NotNull String targetServer,
+                                        boolean redirected) {
         super(playerId, playerName);
         this.previousServer = previousServer;
         this.targetServer = targetServer;
+        this.redirected = redirected;
     }
 }
