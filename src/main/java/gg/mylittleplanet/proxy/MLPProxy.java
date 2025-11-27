@@ -29,6 +29,7 @@ import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
 import gg.mylittleplanet.proxy.core.ProxyEvent;
 import gg.mylittleplanet.proxy.core.ProxyEventBus;
 import lombok.Getter;
+import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.spongepowered.configurate.ConfigurationNode;
@@ -57,7 +58,7 @@ public class MLPProxy {
     private final EventRegistry<ProxyEvent> localEventRegistry = new SimpleEventRegistry<>(ProxyEvent.class);
     private RabbitManager rabbitManager;
     private EventBus<ProxyEvent> localEventBus;
-    private Map<ProxyEventBusType, ProxyEventBus> eventBusMap = new EnumMap<>(ProxyEventBusType.class);
+    private final Map<ProxyEventBusType, ProxyEventBus> eventBusMap = new EnumMap<>(ProxyEventBusType.class);
     private RabbitListener<ProxyEvent> rabbitListener;
 
     private final TwoFactorAuthManager twoFactorAuthManager = new TwoFactorAuthManager();
@@ -95,7 +96,8 @@ public class MLPProxy {
                 rabbitConfig.node("username").getString(),
                 rabbitConfig.node("password").getString(),
                 rabbitConfig.node("host").getString(),
-                rabbitConfig.node("port").getInt()
+                rabbitConfig.node("port").getInt(),
+                () -> proxy.shutdown(Component.text("Lost connection to message broker"))
         );
 
         this.rabbitManager.initializeConnection();
