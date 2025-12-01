@@ -6,3 +6,8 @@ rabbitmq:
   events-exchange:
     TWO_FACTOR_AUTH: mylittleplanet.2fa_events
     SKYBLOCK: mylittleplanet.proxy.events
+
+join-rate:
+  time-window: 60000
+  high-activity-threshold: 1.75
+  max-players: 100

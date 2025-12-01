@@ -10,6 +10,5 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Getter
 public abstract class ProxyPlanetEvent extends ProxyEvent {
-
     private final @NotNull UUID planetId;
 }
