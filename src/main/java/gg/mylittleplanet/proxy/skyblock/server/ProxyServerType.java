@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
 @Getter
 public enum ProxyServerType {
     LOBBY(false, new LobbySorter("LOBBY")),
-    PLANET(true, new PlanetSorter()),
+    PLANETS(true, new PlanetSorter()),
     NETHER(false, new LobbySorter("NETHER"));
 
     private final boolean hostMode;
