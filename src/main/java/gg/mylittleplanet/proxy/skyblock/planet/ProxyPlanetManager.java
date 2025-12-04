@@ -4,10 +4,7 @@ import gg.mylittleplanet.commons.data.DataMapManager;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public class ProxyPlanetManager extends DataMapManager<String, Set<ProxyPlanetData>> {
 
@@ -79,6 +76,21 @@ public class ProxyPlanetManager extends DataMapManager<String, Set<ProxyPlanetDa
                 )
                 .findFirst()
                 .map(Map.Entry::getKey)
+                .orElse(null);
+    }
+
+    /**
+     * Returns the planet data if it contains the supplied player UUID as a member.
+     *
+     * @param playerId Player ID to check
+     * @return the planet data if found, or null if no planet matches
+     */
+    public @Nullable ProxyPlanetData getPlanetDataByMembers(@NotNull UUID playerId) {
+        return this.getMap().values()
+                .stream()
+                .flatMap(Collection::stream)
+                .filter(entry -> entry.planetMembers().contains(playerId))
+                .findFirst()
                 .orElse(null);
     }
 }

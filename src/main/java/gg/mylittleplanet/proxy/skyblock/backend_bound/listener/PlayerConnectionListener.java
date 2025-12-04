@@ -14,7 +14,8 @@ import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkPo
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkQuitEvent;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerSwitchServerEvent;
 import gg.mylittleplanet.proxy.skyblock.redirect.RedirectedPlayerManager;
-import org.jetbrains.annotations.NotNull;
+import gg.mylittleplanet.proxy.skyblock.server.ProxyServerManager;
+import gg.mylittleplanet.proxy.skyblock.server.ProxyServerType;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -24,26 +25,36 @@ import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 @MLPListener
 public class PlayerConnectionListener {
     private final RedirectedPlayerManager redirectedPlayerManager = INSTANCE.getRedirectedPlayerManager();
+    private final ProxyServerManager proxyServerManager = INSTANCE.getProxyServerManager();
 
     @Subscribe
-    public void onNetworkJoin(ServerPreConnectEvent event) {
+    public void onServerConnect(ServerPreConnectEvent event) {
         final Player player = event.getPlayer();
         final UUID playerId = player.getUniqueId();
         final String username = player.getUsername();
 
-        final ProxyEventBus bus = INSTANCE.getBus(ProxyEventBusType.SKYBLOCK);
         final RegisteredServer previousServer = event.getPreviousServer();
+        final ProxyEventBus bus = INSTANCE.getBus(ProxyEventBusType.SKYBLOCK);
 
         if (previousServer != null) {
             String targetServer = event.getOriginalServer().getServerInfo().getName();
             boolean redirected = false;
             if (this.redirectedPlayerManager.has(playerId)) {
-                event.setResult(this.getResult(player));
-                targetServer = event.getResult().getServer()
+                final ProxyServerType serverType = this.redirectedPlayerManager.get(playerId);
+                // Redirect the player to the same server type. If they were in the nether, redirect them to another nether.
+                final Optional<RegisteredServer> server = this.proxyServerManager.findBestServer(player, serverType);
+
+                event.setResult(server
+                        .map(ServerPreConnectEvent.ServerResult::allowed)
+                        .orElseGet(ServerPreConnectEvent.ServerResult::denied)
+                );
+
+                targetServer = server
                         .map(registeredServer -> registeredServer.getServerInfo().getName())
                         .orElse(null);
-                redirected = true;
 
+
+                redirected = true;
                 this.redirectedPlayerManager.remove(playerId);
             }
 
@@ -56,7 +67,12 @@ public class PlayerConnectionListener {
         }
 
         bus.post(new ProxyPlayerNetworkJoinEvent(playerId, username));
-        event.setResult(this.getResult(player));
+
+        final Optional<RegisteredServer> server = this.proxyServerManager.findBestServer(player, ProxyServerType.LOBBY);
+        event.setResult(server
+                .map(ServerPreConnectEvent.ServerResult::allowed)
+                .orElseGet(ServerPreConnectEvent.ServerResult::denied)
+        );
     }
 
     @Subscribe
@@ -75,14 +91,5 @@ public class PlayerConnectionListener {
     public void onNetworkQuit(DisconnectEvent event) {
         final Player player = event.getPlayer();
         INSTANCE.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyPlayerNetworkQuitEvent(player.getUniqueId(), player.getUsername()));
-    }
-
-    private @NotNull ServerPreConnectEvent.ServerResult getResult(@NotNull Player player) {
-        final @NotNull Optional<@NotNull RegisteredServer> server = INSTANCE.getProxyServerManager().findBestServer(player);
-        server.ifPresent(registeredServer -> System.out.println("Redirected " + player.getUsername() + " to " + registeredServer));
-
-        return server
-                .map(ServerPreConnectEvent.ServerResult::allowed)
-                .orElseGet(ServerPreConnectEvent.ServerResult::denied);
     }
 }

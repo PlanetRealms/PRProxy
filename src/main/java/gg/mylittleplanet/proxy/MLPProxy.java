@@ -127,7 +127,7 @@ public class MLPProxy {
         final ProxyEventBus eventBus = new ProxyEventBus(exchange, this.gson, this.rabbitManager.getChannel(), this.serverId);
 
         try {
-            final String queueName = this.serverId + busType.getQueueNameSuffix();
+            final String queueName = this.serverId + "." + busType.getQueueNameSuffix();
             this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange);
             this.rabbitListener.startListening(queueName);
         } catch (IOException e) {
