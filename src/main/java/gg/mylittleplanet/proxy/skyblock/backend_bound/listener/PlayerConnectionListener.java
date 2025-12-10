@@ -69,6 +69,7 @@ public class PlayerConnectionListener {
         bus.post(new ProxyPlayerNetworkJoinEvent(playerId, username));
 
         final Optional<RegisteredServer> server = this.proxyServerManager.findBestServer(player, ProxyServerType.LOBBY);
+        // FIXME maybe this is the issue with connects getting stuck? will need to diagnose more
         event.setResult(server
                 .map(ServerPreConnectEvent.ServerResult::allowed)
                 .orElseGet(ServerPreConnectEvent.ServerResult::denied)
