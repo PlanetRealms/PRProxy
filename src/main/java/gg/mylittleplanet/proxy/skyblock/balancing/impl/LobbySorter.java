@@ -37,6 +37,7 @@ public class LobbySorter implements ServerSorter {
 
         final ProxyPlanetData planetData = INSTANCE.getProxyPlanetManager()
                 .getPlanetDataByMembers(playerId);
+        // first, let's check the planet data, and see if there's online members in the same server type
         if (planetData != null) {
             RegisteredServer server = null;
             for (UUID partner : planetData.planetMembers()) {

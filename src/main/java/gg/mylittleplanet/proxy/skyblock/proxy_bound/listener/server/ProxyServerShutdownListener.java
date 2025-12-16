@@ -22,11 +22,18 @@ public class ProxyServerShutdownListener implements EventSubscriber<ProxyServerS
     @Override
     public void onEvent(@NotNull ProxyServerShutdownEvent event) {
         final String serverId = event.getInstanceId();
-        final ProxyServerType serverType = this.proxyServerManager.getAndRemove(serverId).serverType();
+        final ProxyServerType sourceServerType = this.proxyServerManager.getAndRemove(serverId).serverType();
+        final ProxyServerType newServerType = this.getNextServerType(sourceServerType);
 
         this.proxyPlanetManager.remove(serverId);
 
         for (UUID playerId : event.getPlayers())
-            this.redirectedPlayerManager.add(playerId, serverType);
+            this.redirectedPlayerManager.add(playerId, newServerType);
+    }
+
+    private ProxyServerType getNextServerType(ProxyServerType serverType) {
+        return this.proxyServerManager.getFilteredServers(serverType).isEmpty() ?
+                ProxyServerType.LOBBY :
+                serverType;
     }
 }

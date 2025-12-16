@@ -2,6 +2,7 @@ package gg.mylittleplanet.proxy.skyblock.backend_bound.listener;
 
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
+import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
@@ -42,6 +43,8 @@ public class PlayerConnectionListener {
             if (this.redirectedPlayerManager.has(playerId)) {
                 final ProxyServerType serverType = this.redirectedPlayerManager.get(playerId);
                 // Redirect the player to the same server type. If they were in the nether, redirect them to another nether.
+                // The redirected player manager can also return a LOBBY fallback in case there's no server available.
+                // In case both the previous server type and lobby are unavailable, this will result in a denied response, kicking the player.
                 final Optional<RegisteredServer> server = this.proxyServerManager.findBestServer(player, serverType);
 
                 event.setResult(server
@@ -53,7 +56,6 @@ public class PlayerConnectionListener {
                         .map(registeredServer -> registeredServer.getServerInfo().getName())
                         .orElse(null);
 
-
                 redirected = true;
                 this.redirectedPlayerManager.remove(playerId);
             }
@@ -62,17 +64,21 @@ public class PlayerConnectionListener {
 
             final String previousServerName = previousServer.getServerInfo().getName();
             bus.post(new ProxyPlayerSwitchServerEvent(playerId, username, previousServerName, targetServer, redirected));
-
-            return;
         }
+    }
+
+    @Subscribe
+    public void onChooseInitial(PlayerChooseInitialServerEvent event) {
+        final Player player = event.getPlayer();
+        final UUID playerId = player.getUniqueId();
+        final String username = player.getUsername();
+
+        final ProxyEventBus bus = INSTANCE.getBus(ProxyEventBusType.SKYBLOCK);
 
         bus.post(new ProxyPlayerNetworkJoinEvent(playerId, username));
 
         final Optional<RegisteredServer> server = this.proxyServerManager.findBestServer(player, ProxyServerType.LOBBY);
-        event.setResult(server
-                .map(ServerPreConnectEvent.ServerResult::allowed)
-                .orElseGet(ServerPreConnectEvent.ServerResult::denied)
-        );
+        event.setInitialServer(server.orElse(null));
     }
 
     @Subscribe
