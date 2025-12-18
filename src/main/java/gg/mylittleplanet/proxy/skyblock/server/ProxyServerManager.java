@@ -18,7 +18,7 @@ public class ProxyServerManager extends DataMapManager<String, ProxyServerData> 
     }
 
     public @NotNull List<@NotNull ProxyServerData> getFilteredServers(@NotNull ProxyServerType serverType) {
-        return List.copyOf(this.getValues())
+        return this.getValues()
                 .stream()
                 .filter(server -> server.serverType() == serverType)
                 .toList();
