@@ -11,3 +11,16 @@ join-rate:
   time-window: 60000
   high-activity-threshold: 1.75
   max-players: 100
+
+mongodb:
+  host: 127.0.0.1
+  port: 27017
+  auth: mylittleplanet
+  username: worldmanager
+  password: worldmanager
+  database: mylittleplanet
+  uri: ''
+
+keep-alive:
+  timeout: 5000
+  interval: 60000

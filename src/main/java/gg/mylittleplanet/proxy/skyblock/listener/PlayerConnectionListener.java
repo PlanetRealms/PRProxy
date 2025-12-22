@@ -1,11 +1,14 @@
-package gg.mylittleplanet.proxy.skyblock.backend_bound.listener;
+package gg.mylittleplanet.proxy.skyblock.listener;
 
+import com.velocitypowered.api.event.Continuation;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
+import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import gg.mylittleplanet.proxy.core.ProxyEventBus;
 import gg.mylittleplanet.proxy.core.ProxyEventBusType;
@@ -14,6 +17,8 @@ import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkJo
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkPostJoinEvent;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkQuitEvent;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerSwitchServerEvent;
+import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayer;
+import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayerManager;
 import gg.mylittleplanet.proxy.skyblock.redirect.RedirectedPlayerManager;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerManager;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerType;
@@ -27,6 +32,30 @@ import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 public class PlayerConnectionListener {
     private final RedirectedPlayerManager redirectedPlayerManager = INSTANCE.getRedirectedPlayerManager();
     private final ProxyServerManager proxyServerManager = INSTANCE.getProxyServerManager();
+    private final MLPProxyPlayerManager proxyPlayerManager = INSTANCE.getProxyPlayerManager();
+
+    @Subscribe
+    public void onPlayerLogin(LoginEvent event, Continuation continuation) {
+        INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, () -> {
+                    try {
+                        final Player player = event.getPlayer();
+                        final UUID playerId = player.getUniqueId();
+                        // this will also preload the player data
+                        MLPProxyPlayer mlpPlayer = this.proxyPlayerManager.get(playerId, true);
+
+                        // if the player is not in the database, create a new MLPProxyPlayer instance
+                        if (mlpPlayer == null) {
+                            mlpPlayer = new MLPProxyPlayer(playerId);
+                            this.proxyPlayerManager.add(playerId, mlpPlayer);
+                        }
+
+                        continuation.resume();
+                    } catch (Exception ex) {
+                        continuation.resumeWithException(ex);
+                    }
+                })
+                .schedule();
+    }
 
     @Subscribe
     public void onServerConnect(ServerPreConnectEvent event) {
@@ -62,6 +91,9 @@ public class PlayerConnectionListener {
 
             if (targetServer == null) return;
 
+            final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
+            proxyPlayer.setLastServerType(this.proxyServerManager.get(targetServer).serverType());
+
             final String previousServerName = previousServer.getServerInfo().getName();
             bus.post(new ProxyPlayerSwitchServerEvent(playerId, username, previousServerName, targetServer, redirected));
         }
@@ -77,7 +109,17 @@ public class PlayerConnectionListener {
 
         bus.post(new ProxyPlayerNetworkJoinEvent(playerId, username));
 
-        final Optional<RegisteredServer> server = this.proxyServerManager.findBestServer(player, ProxyServerType.LOBBY);
+        final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.get(player);
+        if (proxyPlayer == null) {
+            INSTANCE.getLogger().error("Unable to find player data for {}. Please report this error!", username);
+            return;
+        }
+
+        ProxyServerType lastServerType = proxyPlayer.getLastServerType();
+        if (lastServerType == null)
+            lastServerType = ProxyServerType.LOBBY;
+
+        final Optional<RegisteredServer> server = this.proxyServerManager.findBestServer(player, lastServerType);
         event.setInitialServer(server.orElse(null));
     }
 
@@ -97,5 +139,13 @@ public class PlayerConnectionListener {
     public void onNetworkQuit(DisconnectEvent event) {
         final Player player = event.getPlayer();
         INSTANCE.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyPlayerNetworkQuitEvent(player.getUniqueId(), player.getUsername()));
+
+        final ProxyServer server = INSTANCE.getProxy();
+
+        if (server.isShuttingDown()) return;
+
+        INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, () ->
+                        this.proxyPlayerManager.unloadPlayer(player))
+                .schedule();
     }
 }

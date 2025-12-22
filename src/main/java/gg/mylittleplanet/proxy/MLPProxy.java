@@ -5,11 +5,13 @@ import com.google.gson.GsonBuilder;
 import com.google.inject.Inject;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
+import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import gg.mylittleplanet.commons.MLPCommons;
 import gg.mylittleplanet.commons.file.FileLoader;
+import gg.mylittleplanet.commons.mongo.MongoHandler;
 import gg.mylittleplanet.event.EventSubscriber;
 import gg.mylittleplanet.event.EventSubscription;
 import gg.mylittleplanet.event.bus.EventBus;
@@ -18,18 +20,22 @@ import gg.mylittleplanet.event.impl.rabbitmq.RabbitListener;
 import gg.mylittleplanet.event.impl.rabbitmq.RabbitManager;
 import gg.mylittleplanet.event.registry.EventRegistry;
 import gg.mylittleplanet.event.registry.SimpleEventRegistry;
+import gg.mylittleplanet.morphia.Datastore;
 import gg.mylittleplanet.proxy.config.ConfigManager;
 import gg.mylittleplanet.proxy.core.ProxyEventBusType;
 import gg.mylittleplanet.proxy.core.annotations.reflection.MLPAnnotationsReflection;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyRequestServerInfoEvent;
 import gg.mylittleplanet.proxy.skyblock.planet.ProxyPlanetManager;
+import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayerManager;
 import gg.mylittleplanet.proxy.skyblock.redirect.RedirectedPlayerManager;
+import gg.mylittleplanet.proxy.skyblock.server.ProxyPingManager;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerManager;
 import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
 import gg.mylittleplanet.proxy.core.ProxyEvent;
 import gg.mylittleplanet.proxy.core.ProxyEventBus;
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
+import org.bson.codecs.configuration.CodecRegistry;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.spongepowered.configurate.ConfigurationNode;
@@ -39,6 +45,7 @@ import java.lang.reflect.Type;
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @Plugin(id = "mlpproxy", name = "MLPProxy", version = BuildConstants.VERSION)
 @Getter
@@ -61,10 +68,16 @@ public class MLPProxy {
     private final Map<ProxyEventBusType, ProxyEventBus> eventBusMap = new EnumMap<>(ProxyEventBusType.class);
     private RabbitListener<ProxyEvent> rabbitListener;
 
+    private CodecRegistry codecRegistry;
+    private Datastore mongoDatastore;
+
     private final TwoFactorAuthManager twoFactorAuthManager = new TwoFactorAuthManager();
     private final ProxyPlanetManager proxyPlanetManager = new ProxyPlanetManager();
     private final ProxyServerManager proxyServerManager = new ProxyServerManager();
     private final RedirectedPlayerManager redirectedPlayerManager = new RedirectedPlayerManager();
+    private final ProxyPingManager proxyPingManager = new ProxyPingManager();
+
+    private MLPProxyPlayerManager proxyPlayerManager;
 
     @Inject
     public MLPProxy(ProxyServer proxy, @DataDirectory Path dataDir, Logger logger) {
@@ -87,7 +100,38 @@ public class MLPProxy {
         this.configManager = new ConfigManager(fileLoader);
         this.config = configManager.getConfig(dataDir.resolve("config.yml").toFile());
 
+        this.initializeMongoDatastore();
         this.initializeMessageQueue();
+        this.startPingTask();
+    }
+
+    @Subscribe
+    public void onProxyShutdown(ProxyShutdownEvent event) {
+        this.proxyPlayerManager.saveAction();
+
+        try {
+            this.rabbitManager.shutdown();
+        } catch (Exception e) {
+            this.getLogger().error("Failed to shutdown RabbitMQ manager", e);
+        }
+    }
+
+    private void initializeMongoDatastore() {
+        this.codecRegistry = MongoHandler.getCodecRegistry(codecs -> codecs);
+
+        final ConfigurationNode mongoConfig = config.node("mongodb");
+        this.mongoDatastore = MongoHandler.initMongoDBAndMorphia(
+                mongoConfig.node("uri").getString(),
+                mongoConfig.node("host").getString(),
+                mongoConfig.node("port").getInt(),
+                mongoConfig.node("username").getString(),
+                mongoConfig.node("password").getString(),
+                mongoConfig.node("auth").getString(),
+                mongoConfig.node("database").getString(),
+                codecRegistry
+        );
+
+        this.proxyPlayerManager = new MLPProxyPlayerManager(this.mongoDatastore);
     }
 
     private void initializeMessageQueue() {
@@ -118,6 +162,12 @@ public class MLPProxy {
             this.registerEventBus(busType, rabbitConfig);
 
         this.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyRequestServerInfoEvent());
+    }
+
+    private void startPingTask() {
+        this.proxy.getScheduler().buildTask(this, this.proxyPingManager::sendPing)
+                .repeat(this.config.node("keep-alive").node("interval").getLong(), TimeUnit.MILLISECONDS)
+                .schedule();
     }
 
     private void registerEventBus(ProxyEventBusType busType, ConfigurationNode rabbitConfig) {
