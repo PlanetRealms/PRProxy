@@ -22,6 +22,8 @@ import gg.mylittleplanet.event.registry.EventRegistry;
 import gg.mylittleplanet.event.registry.SimpleEventRegistry;
 import gg.mylittleplanet.morphia.Datastore;
 import gg.mylittleplanet.proxy.config.ConfigManager;
+import gg.mylittleplanet.proxy.core.ProxyEvent;
+import gg.mylittleplanet.proxy.core.ProxyEventBus;
 import gg.mylittleplanet.proxy.core.ProxyEventBusType;
 import gg.mylittleplanet.proxy.core.annotations.reflection.MLPAnnotationsReflection;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyRequestServerInfoEvent;
@@ -31,8 +33,6 @@ import gg.mylittleplanet.proxy.skyblock.redirect.RedirectedPlayerManager;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyPingManager;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerManager;
 import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
-import gg.mylittleplanet.proxy.core.ProxyEvent;
-import gg.mylittleplanet.proxy.core.ProxyEventBus;
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
 import org.bson.codecs.configuration.CodecRegistry;
@@ -190,7 +190,7 @@ public class MLPProxy {
     public void registerEventConstructor(@NotNull String eventId, @NotNull Type type) {
         System.out.println(eventId + " is being registered, " + type.getTypeName());
         this.rabbitListener.registerEventConstructor(eventId, data -> {
-            System.out.println(data);
+                    System.out.println(data);
                     return this.gson.fromJson(data, type);
                 }
         );
