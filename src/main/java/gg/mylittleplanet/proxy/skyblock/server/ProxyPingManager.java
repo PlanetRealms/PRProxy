@@ -3,6 +3,7 @@ package gg.mylittleplanet.proxy.skyblock.server;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import gg.mylittleplanet.commons.data.DataMapManager;
 import gg.mylittleplanet.proxy.core.ProxyEventBusType;
+import gg.mylittleplanet.proxy.logger.DebugSource;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyServerPingEvent;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.configurate.ConfigurationNode;
@@ -11,6 +12,7 @@ import java.util.Map;
 import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
+import static gg.mylittleplanet.proxy.MLPProxy.DEBUG_LOGGER;
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 public class ProxyPingManager extends DataMapManager<String, CompletableFuture<Boolean>> {
@@ -25,7 +27,11 @@ public class ProxyPingManager extends DataMapManager<String, CompletableFuture<B
 
                             future.thenAccept(result -> {
                                 if (!result) {
-                                    INSTANCE.getLogger().warn("{} has not responded to a ping event within the allocated timeout. Removing from active servers.", entry);
+                                    DEBUG_LOGGER.warn(
+                                            DebugSource.BACKEND_PING,
+                                            entry + " has not responded to a ping event within the allocated timeout. " +
+                                                    "Removing from active servers."
+                                    );
                                     INSTANCE.getProxyServerManager().remove(entry);
                                 }
                             });

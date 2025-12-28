@@ -11,6 +11,8 @@ import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import gg.mylittleplanet.commons.MLPCommons;
 import gg.mylittleplanet.commons.file.FileLoader;
+import gg.mylittleplanet.commons.logger.DebugLevel;
+import gg.mylittleplanet.commons.logger.DebugLogger;
 import gg.mylittleplanet.commons.mongo.MongoHandler;
 import gg.mylittleplanet.event.EventSubscriber;
 import gg.mylittleplanet.event.EventSubscription;
@@ -22,8 +24,12 @@ import gg.mylittleplanet.event.registry.EventRegistry;
 import gg.mylittleplanet.event.registry.SimpleEventRegistry;
 import gg.mylittleplanet.morphia.Datastore;
 import gg.mylittleplanet.proxy.config.ConfigManager;
+import gg.mylittleplanet.proxy.core.ProxyEvent;
+import gg.mylittleplanet.proxy.core.ProxyEventBus;
 import gg.mylittleplanet.proxy.core.ProxyEventBusType;
 import gg.mylittleplanet.proxy.core.annotations.reflection.MLPAnnotationsReflection;
+import gg.mylittleplanet.proxy.logger.DebugLoggerFactory;
+import gg.mylittleplanet.proxy.logger.DebugSource;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyRequestServerInfoEvent;
 import gg.mylittleplanet.proxy.skyblock.planet.ProxyPlanetManager;
 import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayerManager;
@@ -31,8 +37,6 @@ import gg.mylittleplanet.proxy.skyblock.redirect.RedirectedPlayerManager;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyPingManager;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerManager;
 import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
-import gg.mylittleplanet.proxy.core.ProxyEvent;
-import gg.mylittleplanet.proxy.core.ProxyEventBus;
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
 import org.bson.codecs.configuration.CodecRegistry;
@@ -52,11 +56,12 @@ import java.util.concurrent.TimeUnit;
 public class MLPProxy {
     public static MLPProxy INSTANCE;
     public static MLPCommons COMMONS;
+    public static DebugLogger DEBUG_LOGGER;
 
     private final String serverId = "proxy";
     private final ProxyServer proxy;
     private final Path dataDir;
-    private final Logger logger;
+    // private final Logger logger;
     private Gson gson;
     private FileLoader fileLoader;
     private ConfigManager configManager;
@@ -83,7 +88,7 @@ public class MLPProxy {
     public MLPProxy(ProxyServer proxy, @DataDirectory Path dataDir, Logger logger) {
         this.proxy = proxy;
         this.dataDir = dataDir;
-        this.logger = logger;
+        DEBUG_LOGGER = DebugLoggerFactory.create(logger, "MLPProxy", DebugLevel.INFO);
         INSTANCE = this;
     }
 
@@ -93,7 +98,7 @@ public class MLPProxy {
         final GsonBuilder builder = new GsonBuilder()
                 .serializeNulls()
                 .enableComplexMapKeySerialization();
-        MLPAnnotationsReflection.registerGsonAdapters(this, this.getClass().getPackageName(), builder);
+        MLPAnnotationsReflection.registerGsonAdapters(this.getClass().getPackageName(), builder);
         this.gson = builder.create();
 
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
@@ -112,7 +117,7 @@ public class MLPProxy {
         try {
             this.rabbitManager.shutdown();
         } catch (Exception e) {
-            this.getLogger().error("Failed to shutdown RabbitMQ manager", e);
+            DEBUG_LOGGER.error(DebugSource.RABBITMQ, "Failed to shutdown RabbitMQ manager", e);
         }
     }
 
@@ -149,7 +154,14 @@ public class MLPProxy {
         final EventBus.EventExceptionHandler exceptionHandler = new EventBus.EventExceptionHandler() {
             @Override
             public <E> void eventExceptionCaught(@NotNull EventBus<? super E> eventBus, @NotNull EventSubscription<? super E> eventSubscription, @NotNull E e, @NotNull Throwable throwable) {
-                logger.error("Error dispatching event: {}", e, throwable);
+                DEBUG_LOGGER.error(DebugSource.RABBITMQ,
+                        String.format(
+                                "Error dispatching event: %s to subscriber: %s",
+                                e.getClass().getName(),
+                                eventSubscription.subscriber().getClass().getName()
+                        ),
+                        throwable
+                );
             }
         };
         this.localEventBus = new SimpleEventBus<>(localEventRegistry, exceptionHandler);
@@ -181,7 +193,7 @@ public class MLPProxy {
             this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange);
             this.rabbitListener.startListening(queueName);
         } catch (IOException e) {
-            this.logger.error("Error initializing RabbitMQ {} bus", busType.name(), e);
+            DEBUG_LOGGER.error(DebugSource.RABBITMQ, "Error initializing RabbitMQ " + busType.name() + " bus", e);
         }
 
         this.eventBusMap.put(busType, eventBus);
@@ -190,7 +202,7 @@ public class MLPProxy {
     public void registerEventConstructor(@NotNull String eventId, @NotNull Type type) {
         System.out.println(eventId + " is being registered, " + type.getTypeName());
         this.rabbitListener.registerEventConstructor(eventId, data -> {
-            System.out.println(data);
+                    System.out.println(data);
                     return this.gson.fromJson(data, type);
                 }
         );

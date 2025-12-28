@@ -13,6 +13,7 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import gg.mylittleplanet.proxy.core.ProxyEventBus;
 import gg.mylittleplanet.proxy.core.ProxyEventBusType;
 import gg.mylittleplanet.proxy.core.annotations.MLPListener;
+import gg.mylittleplanet.proxy.logger.DebugSource;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkJoinEvent;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkPostJoinEvent;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkQuitEvent;
@@ -26,6 +27,7 @@ import gg.mylittleplanet.proxy.skyblock.server.ProxyServerType;
 import java.util.Optional;
 import java.util.UUID;
 
+import static gg.mylittleplanet.proxy.MLPProxy.DEBUG_LOGGER;
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 @MLPListener
@@ -111,7 +113,10 @@ public class PlayerConnectionListener {
 
         final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.get(player);
         if (proxyPlayer == null) {
-            INSTANCE.getLogger().error("Unable to find player data for {}. Please report this error!", username);
+            DEBUG_LOGGER.error(
+                    DebugSource.PLAYER_DATA,
+                    "Unable to find player data for " + username + ". Please report this error!"
+            );
             return;
         }
 

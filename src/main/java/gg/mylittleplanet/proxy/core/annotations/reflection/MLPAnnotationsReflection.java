@@ -7,6 +7,7 @@ import gg.mylittleplanet.proxy.core.annotations.MLPJsonAdapter;
 import gg.mylittleplanet.proxy.core.annotations.MLPListener;
 import gg.mylittleplanet.proxy.core.annotations.MLPProxyEvent;
 import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
+import gg.mylittleplanet.proxy.logger.DebugSource;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.NotNull;
 import org.reflections.Reflections;
@@ -14,10 +15,12 @@ import org.reflections.Reflections;
 import java.util.HashSet;
 import java.util.Set;
 
+import static gg.mylittleplanet.proxy.MLPProxy.DEBUG_LOGGER;
+
 @UtilityClass
 public class MLPAnnotationsReflection {
 
-    public static void registerGsonAdapters(@NotNull MLPProxy plugin, @NotNull String packageName, @NotNull GsonBuilder builder) {
+    public static void registerGsonAdapters(@NotNull String packageName, @NotNull GsonBuilder builder) {
         final Reflections reflections = new Reflections(packageName);
         final Set<Class<?>> adapterClasses = reflections.getTypesAnnotatedWith(MLPJsonAdapter.class);
 
@@ -31,7 +34,7 @@ public class MLPAnnotationsReflection {
                     builder.registerTypeHierarchyAdapter(type, adapter);
                 else builder.registerTypeAdapter(type, adapter);
             } catch (Exception e) {
-                plugin.getLogger().error("Failed to register gson adapter annotation: {}", clazz.getName(), e);
+                DEBUG_LOGGER.error(DebugSource.REFLECTION, "Failed to register gson adapter annotation: " + clazz.getName(), e);
             }
         }
     }
@@ -57,7 +60,7 @@ public class MLPAnnotationsReflection {
                     plugin.registerRemoteListener(eventType, subscriber);
                 }
             } catch (Exception e) {
-                plugin.getLogger().error("Failed to register listener annotation: {}", clazz.getName(), e);
+                DEBUG_LOGGER.error(DebugSource.REFLECTION, "Failed to register listener annotation: " + clazz.getName(), e);
             }
         }
     }
@@ -73,7 +76,7 @@ public class MLPAnnotationsReflection {
 
                 plugin.registerEventConstructor(eventId, clazz);
             } catch (Exception e) {
-                plugin.getLogger().error("Failed to register proxy event annotation: {}", clazz.getName(), e);
+                DEBUG_LOGGER.error(DebugSource.REFLECTION, "Failed to register proxy event annotation: " + clazz.getName(), e);
             }
         }
     }
