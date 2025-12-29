@@ -27,15 +27,14 @@ public class ProxyPlayerRedirectListener implements EventSubscriber<ProxyPlayerR
         final String instance = event.getInstanceId();
         final ProxyEventBus eventBus = INSTANCE.getBus(ProxyEventBusType.SKYBLOCK);
 
-        this.proxy.getPlayer(playerId).ifPresent(player -> {
-                    this.proxyServerManager.findBestServer(player, serverType).ifPresentOrElse(server -> {
-                                if (event.isSendToServer())
-                                    player.createConnectionRequest(server).fireAndForget();
+        this.proxy.getPlayer(playerId).ifPresent(player ->
+                this.proxyServerManager.findBestServer(player, serverType).ifPresentOrElse(server -> {
+                            if (event.isSendToServer())
+                                player.createConnectionRequest(server).fireAndForget();
 
-                                eventBus.postToServer(new ProxyPlayerRedirectResponseEvent(playerId, server.getServerInfo().getName()), instance);
-                            },
-                            () -> eventBus.postToServer(new ProxyPlayerRedirectResponseEvent(playerId, null), instance));
-                }
+                            eventBus.postToServer(new ProxyPlayerRedirectResponseEvent(playerId, server.getServerInfo().getName()), instance);
+                        },
+                        () -> eventBus.postToServer(new ProxyPlayerRedirectResponseEvent(playerId, null), instance))
         );
     }
 }
