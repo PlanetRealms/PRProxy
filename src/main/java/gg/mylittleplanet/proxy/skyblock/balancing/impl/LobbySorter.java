@@ -1,5 +1,6 @@
 package gg.mylittleplanet.proxy.skyblock.balancing.impl;
 
+import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import gg.mylittleplanet.proxy.skyblock.balancing.ServerSorter;
 import gg.mylittleplanet.proxy.skyblock.planet.ProxyPlanetData;
@@ -43,8 +44,11 @@ public class LobbySorter implements ServerSorter {
             for (UUID partner : planetData.planetMembers()) {
                 if (partner.equals(playerId)) continue;
 
-                final RegisteredServer possibleServer = INSTANCE.getProxy().getPlayer(partner)
-                        .orElseThrow()
+                final Player partnerPlayer = INSTANCE.getProxy().getPlayer(partner)
+                        .orElse(null);
+                if (partnerPlayer == null) continue;
+
+                final RegisteredServer possibleServer = partnerPlayer
                         .getCurrentServer()
                         .orElseThrow()
                         .getServer();
