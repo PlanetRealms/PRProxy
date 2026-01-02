@@ -25,6 +25,7 @@ dependencies {
     implementation("gg.mylittleplanet:MLPCommons:0.1-SNAPSHOT:all")
     implementation("gg.mylittleplanet:MLPEvents:0.1-SNAPSHOT")
     implementation("org.reflections:reflections:0.10.2")
+    implementation("dev.jorel:commandapi-velocity-shade:11.1.0")
 }
 
 val targetJavaVersion = 21

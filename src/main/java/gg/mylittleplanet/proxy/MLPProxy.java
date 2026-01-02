@@ -9,6 +9,8 @@ import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
+import dev.jorel.commandapi.CommandAPI;
+import dev.jorel.commandapi.CommandAPIVelocityConfig;
 import gg.mylittleplanet.commons.MLPCommons;
 import gg.mylittleplanet.commons.file.FileLoader;
 import gg.mylittleplanet.commons.logger.DebugLevel;
@@ -89,11 +91,14 @@ public class MLPProxy {
         this.dataDir = dataDir;
         DEBUG_LOGGER = DebugLoggerFactory.create(logger, "MLPProxy", DebugLevel.INFO);
         INSTANCE = this;
+        CommandAPI.onLoad(new CommandAPIVelocityConfig(proxy, this));
     }
 
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent event) {
         COMMONS = MLPCommons.init(new MLPCommons(Runnable::run));
+        CommandAPI.onEnable();
+
         final GsonBuilder builder = new GsonBuilder()
                 .serializeNulls()
                 .enableComplexMapKeySerialization();
