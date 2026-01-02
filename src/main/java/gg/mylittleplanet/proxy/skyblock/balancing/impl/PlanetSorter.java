@@ -3,6 +3,7 @@ package gg.mylittleplanet.proxy.skyblock.balancing.impl;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import gg.mylittleplanet.proxy.skyblock.balancing.ServerSorter;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerData;
+import gg.mylittleplanet.proxy.skyblock.server.ProxyServerType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -16,9 +17,9 @@ public class PlanetSorter implements ServerSorter {
 
     @Override
     public @Nullable RegisteredServer findServer(@NotNull UUID playerId, @NotNull List<@NotNull ProxyServerData> servers) {
-        final String possibleServer = INSTANCE.getProxyPlanetManager().getServerByMembers(playerId);
+        final RegisteredServer possibleServer = INSTANCE.getProxyPlanetManager().getServerByMembers(playerId, ProxyServerType.PLANETS);
         if (possibleServer != null)
-            return INSTANCE.getProxy().getServer(possibleServer).orElseThrow();
+            return possibleServer;
 
         final List<TemporaryServerInfo> serverInfos = servers
                 .stream()

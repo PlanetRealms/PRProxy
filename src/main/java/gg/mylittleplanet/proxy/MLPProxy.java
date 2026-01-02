@@ -34,7 +34,7 @@ import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyRequestServerIn
 import gg.mylittleplanet.proxy.skyblock.planet.ProxyPlanetManager;
 import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayerManager;
 import gg.mylittleplanet.proxy.skyblock.redirect.RedirectedPlayerManager;
-import gg.mylittleplanet.proxy.skyblock.server.ProxyPingManager;
+import gg.mylittleplanet.proxy.skyblock.server.ping.ProxyPingManager;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerManager;
 import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
 import lombok.Getter;
@@ -49,7 +49,6 @@ import java.lang.reflect.Type;
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 @Plugin(id = "mlpproxy", name = "MLPProxy", version = BuildConstants.VERSION)
 @Getter
@@ -107,7 +106,7 @@ public class MLPProxy {
 
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
-        this.startPingTask();
+        this.startTasks();
     }
 
     @Subscribe
@@ -176,12 +175,6 @@ public class MLPProxy {
         this.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyRequestServerInfoEvent());
     }
 
-    private void startPingTask() {
-        this.proxy.getScheduler().buildTask(this, this.proxyPingManager::sendPing)
-                .repeat(this.config.node("keep-alive").node("interval").getLong(), TimeUnit.MILLISECONDS)
-                .schedule();
-    }
-
     private void registerEventBus(ProxyEventBusType busType, ConfigurationNode rabbitConfig) {
         final String exchange = rabbitConfig.node("events-exchange").node(busType.name()).getString();
         if (exchange == null) return;
@@ -214,5 +207,9 @@ public class MLPProxy {
 
     public <E extends ProxyEvent> void registerRemoteListener(@NotNull Class<?> eventType, @NotNull EventSubscriber<?> subscriber) {
         this.localEventRegistry.subscribe((Class<E>) eventType, (EventSubscriber<E>) subscriber);
+    }
+
+    private void startTasks() {
+        this.proxyPingManager.startTask();
     }
 }

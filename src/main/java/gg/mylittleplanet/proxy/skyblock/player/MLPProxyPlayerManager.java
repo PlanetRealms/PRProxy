@@ -34,7 +34,8 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
     @Override
     public void scheduleSaving(@NotNull Runnable saveAction) {
         INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, () ->
-                        this.getValues().forEach(this::saveValue))
+                        this.getValues().forEach(this::saveValue)
+                )
                 .delay(30, TimeUnit.SECONDS)
                 .repeat(30, TimeUnit.SECONDS)
                 .schedule();
@@ -44,6 +45,10 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
         return this.getFromCache(player.getUniqueId());
     }
 
+    /**
+     * This unloads the player from the cache, and also sets their last server type.
+     * @param player Player to unload
+     */
     public void unloadPlayer(@NotNull Player player) {
         final UUID playerId = player.getUniqueId();
         final MLPProxyPlayer mlpPlayer = this.getFromCache(playerId);
