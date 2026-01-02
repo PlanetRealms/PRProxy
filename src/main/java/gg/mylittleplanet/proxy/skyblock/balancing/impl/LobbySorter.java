@@ -4,6 +4,7 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import gg.mylittleplanet.proxy.skyblock.balancing.ServerSorter;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerData;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerType;
+import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurationNode;
@@ -14,7 +15,9 @@ import java.util.stream.Stream;
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 public class LobbySorter implements ServerSorter {
-    private final ProxyServerType serverType;
+    private final @NotNull String serverTypeName;
+    @Getter(lazy = true)
+    private final ProxyServerType serverType = ProxyServerType.valueOf(serverTypeName);
 
     private final Queue<JoinEvent> eventQueue = new LinkedList<>();
     private final long timeWindowMillis;
@@ -22,10 +25,9 @@ public class LobbySorter implements ServerSorter {
     private final int maxPlayers;
 
     public LobbySorter(@NotNull String serverType) {
-        this.serverType = ProxyServerType.valueOf(serverType); // workaround cuz u can't reference the enum
-
         final ConfigurationNode node = INSTANCE.getConfig().node("join-rate");
 
+        this.serverTypeName = serverType;
         this.timeWindowMillis = node.node("time-window").getLong();
         this.highActivityThreshold = node.node("high-activity-threshold").getDouble();
         this.maxPlayers = node.node("max-players").getInt();
@@ -35,7 +37,7 @@ public class LobbySorter implements ServerSorter {
     public @Nullable RegisteredServer findServer(@NotNull UUID playerId, @NotNull List<@NotNull ProxyServerData> servers) {
         this.addEvent(playerId);
 
-        final RegisteredServer possibleServer = INSTANCE.getProxyPlanetManager().getServerByMembers(playerId, this.serverType);
+        final RegisteredServer possibleServer = INSTANCE.getProxyPlanetManager().getServerByMembers(playerId, this.getServerType());
         if (possibleServer != null)
             return possibleServer;
 
