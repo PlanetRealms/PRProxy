@@ -1,10 +1,15 @@
 package gg.mylittleplanet.proxy.skyblock.planet;
 
+import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.server.RegisteredServer;
 import gg.mylittleplanet.commons.data.DataMapManager;
+import gg.mylittleplanet.proxy.skyblock.server.ProxyServerType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+
+import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 public class ProxyPlanetManager extends DataMapManager<String, Set<ProxyPlanetData>> {
 
@@ -61,22 +66,40 @@ public class ProxyPlanetManager extends DataMapManager<String, Set<ProxyPlanetDa
     }
 
     /**
-     * Returns the server if it contains the supplied player UUID as a member.
+     * Returns the server if it contains the supplied player UUID as a member of a planet.
      *
      * @param playerId Player ID to check
+     * @param serverType Server type to check against
      * @return the server if found, or null if no planet matches
      */
-    public @Nullable String getServerByMembers(@NotNull UUID playerId) {
-        return this.getMap().entrySet()
-                .stream()
-                .filter(entry ->
-                        entry.getValue()
-                                .stream()
-                                .anyMatch(data -> data.planetMembers().contains(playerId))
-                )
-                .findFirst()
-                .map(Map.Entry::getKey)
-                .orElse(null);
+    public @Nullable RegisteredServer getServerByMembers(@NotNull UUID playerId, @NotNull ProxyServerType serverType) {
+        final ProxyPlanetData planetData = this.getPlanetDataByMembers(playerId);
+        // first, let's check the planet data, and see if there's online members in the same server type
+        if (planetData != null) {
+            RegisteredServer server = null;
+            for (UUID partner : planetData.planetMembers()) {
+                if (partner.equals(playerId)) continue;
+
+                final Player partnerPlayer = INSTANCE.getProxy().getPlayer(partner)
+                        .orElse(null);
+                if (partnerPlayer == null) continue;
+
+                final RegisteredServer possibleServer = partnerPlayer
+                        .getCurrentServer()
+                        .orElseThrow()
+                        .getServer();
+
+                if (INSTANCE.getProxyServerManager().get(possibleServer.getServerInfo().getName()).serverType() == serverType) {
+                    // found a server that matches server type, no need to check further
+                    server = possibleServer;
+                    break;
+                }
+            }
+
+            return server;
+        }
+
+        return null;
     }
 
     /**

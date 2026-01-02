@@ -10,7 +10,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Getter
 public abstract class ProxyPlayerConnectionEvent extends ProxyEvent {
-
     private final @NotNull UUID playerId;
     private final @NotNull String playerName;
 }

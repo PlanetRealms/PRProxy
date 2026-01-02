@@ -5,19 +5,16 @@ import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
-import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import com.velocitypowered.api.scheduler.Scheduler;
 import gg.mylittleplanet.proxy.core.ProxyEventBus;
 import gg.mylittleplanet.proxy.core.ProxyEventBusType;
 import gg.mylittleplanet.proxy.core.annotations.MLPListener;
 import gg.mylittleplanet.proxy.logger.DebugSource;
-import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkJoinEvent;
-import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkPostJoinEvent;
-import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerNetworkQuitEvent;
-import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerSwitchServerEvent;
+import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerDisconnectEvent;
+import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerPreConnectEvent;
 import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayer;
 import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayerManager;
 import gg.mylittleplanet.proxy.skyblock.redirect.RedirectedPlayerManager;
@@ -35,10 +32,11 @@ public class PlayerConnectionListener {
     private final RedirectedPlayerManager redirectedPlayerManager = INSTANCE.getRedirectedPlayerManager();
     private final ProxyServerManager proxyServerManager = INSTANCE.getProxyServerManager();
     private final MLPProxyPlayerManager proxyPlayerManager = INSTANCE.getProxyPlayerManager();
+    private final Scheduler scheduler = INSTANCE.getProxy().getScheduler();
 
     @Subscribe
     public void onPlayerLogin(LoginEvent event, Continuation continuation) {
-        INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, () -> {
+        this.scheduler.buildTask(INSTANCE, () -> {
                     try {
                         final Player player = event.getPlayer();
                         final UUID playerId = player.getUniqueId();
@@ -68,9 +66,8 @@ public class PlayerConnectionListener {
         final RegisteredServer previousServer = event.getPreviousServer();
         final ProxyEventBus bus = INSTANCE.getBus(ProxyEventBusType.SKYBLOCK);
 
+        String targetServer = event.getOriginalServer().getServerInfo().getName();
         if (previousServer != null) {
-            String targetServer = event.getOriginalServer().getServerInfo().getName();
-            boolean redirected = false;
             if (this.redirectedPlayerManager.has(playerId)) {
                 final ProxyServerType serverType = this.redirectedPlayerManager.get(playerId);
                 // Redirect the player to the same server type. If they were in the nether, redirect them to another nether.
@@ -87,29 +84,26 @@ public class PlayerConnectionListener {
                         .map(registeredServer -> registeredServer.getServerInfo().getName())
                         .orElse(null);
 
-                redirected = true;
                 this.redirectedPlayerManager.remove(playerId);
             }
-
-            if (targetServer == null) return;
-
-            final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
-            proxyPlayer.setLastServerType(this.proxyServerManager.get(targetServer).serverType());
-
-            final String previousServerName = previousServer.getServerInfo().getName();
-            bus.post(new ProxyPlayerSwitchServerEvent(playerId, username, previousServerName, targetServer, redirected));
         }
+
+        if (targetServer == null) return;
+
+        final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
+        proxyPlayer.setLastServerType(this.proxyServerManager.get(targetServer).serverType());
+
+        final String previousServerName = previousServer == null ?
+                null :
+                previousServer.getServerInfo().getName();
+
+        bus.post(new ProxyPlayerPreConnectEvent(playerId, username, previousServerName, targetServer));
     }
 
     @Subscribe
     public void onChooseInitial(PlayerChooseInitialServerEvent event) {
         final Player player = event.getPlayer();
-        final UUID playerId = player.getUniqueId();
         final String username = player.getUsername();
-
-        final ProxyEventBus bus = INSTANCE.getBus(ProxyEventBusType.SKYBLOCK);
-
-        bus.post(new ProxyPlayerNetworkJoinEvent(playerId, username));
 
         final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.get(player);
         if (proxyPlayer == null) {
@@ -129,28 +123,15 @@ public class PlayerConnectionListener {
     }
 
     @Subscribe
-    public void onPostJoin(ServerPostConnectEvent event) {
-        final Player player = event.getPlayer();
-        final UUID playerId = player.getUniqueId();
-        final String username = player.getUsername();
-
-        if (event.getPreviousServer() != null) return;
-
-        final String targetServer = event.getPlayer().getCurrentServer().get().getServerInfo().getName();
-        INSTANCE.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyPlayerNetworkPostJoinEvent(playerId, username, targetServer));
-    }
-
-    @Subscribe
     public void onNetworkQuit(DisconnectEvent event) {
         final Player player = event.getPlayer();
-        INSTANCE.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyPlayerNetworkQuitEvent(player.getUniqueId(), player.getUsername()));
+        INSTANCE.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyPlayerDisconnectEvent(player.getUniqueId(), player.getUsername()));
 
-        final ProxyServer server = INSTANCE.getProxy();
+        if (INSTANCE.getProxy().isShuttingDown()) return;
 
-        if (server.isShuttingDown()) return;
-
-        INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, () ->
-                        this.proxyPlayerManager.unloadPlayer(player))
+        this.scheduler.buildTask(INSTANCE, () ->
+                        this.proxyPlayerManager.unloadPlayer(player)
+                )
                 .schedule();
     }
 }

@@ -14,7 +14,7 @@ public class ProxyServerManager extends DataMapManager<String, ProxyServerData> 
         if (available.isEmpty())
             return Optional.empty();
 
-        return Optional.ofNullable(serverType.getServerSorter().findServer(player.getUniqueId(), available));
+        return Optional.ofNullable(serverType.getSorterSupplier().get().findServer(player.getUniqueId(), available));
     }
 
     public @NotNull List<@NotNull ProxyServerData> getFilteredServers(@NotNull ProxyServerType serverType) {
