@@ -12,6 +12,6 @@ public class ProxyServerStartupListener implements EventSubscriber<ProxyServerSt
 
     @Override
     public void onEvent(@NotNull ProxyServerStartupEvent event) {
-        INSTANCE.getProxyServerManager().add(event.getInstanceId(), event.getServerData());
+        INSTANCE.getProxyServerManager().add(event.getOriginServerId(), event.getServerData());
     }
 }

@@ -21,7 +21,7 @@ public class ProxyServerShutdownListener implements EventSubscriber<ProxyServerS
 
     @Override
     public void onEvent(@NotNull ProxyServerShutdownEvent event) {
-        final String serverId = event.getInstanceId();
+        final String serverId = event.getOriginServerId();
         final ProxyServerType sourceServerType = this.proxyServerManager.getAndRemove(serverId).serverType();
         final ProxyServerType newServerType = this.getNextServerType(sourceServerType);
 

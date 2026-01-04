@@ -8,11 +8,11 @@ import org.jetbrains.annotations.NotNull;
 
 @Getter
 public abstract class ProxyEvent implements RabbitEvent {
-    private final @NotNull String instanceId;
+    private final @NotNull String originServerId;
     private final @NotNull String eventId;
 
     public ProxyEvent() {
-        this.instanceId = MLPProxy.INSTANCE.getServerId();
+        this.originServerId = MLPProxy.INSTANCE.getServerId();
         this.eventId = this.getClass().getAnnotation(MLPProxyEvent.class).value();
     }
 

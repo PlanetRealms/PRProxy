@@ -24,7 +24,7 @@ public class ProxyPlayerRedirectListener implements EventSubscriber<ProxyPlayerR
     public void onEvent(@NotNull ProxyPlayerRedirectEvent event) {
         final UUID playerId = event.getPlayerId();
         final ProxyServerType serverType = event.getServerType();
-        final String instance = event.getInstanceId();
+        final String instance = event.getOriginServerId();
         final ProxyEventBus eventBus = INSTANCE.getBus(ProxyEventBusType.SKYBLOCK);
 
         this.proxy.getPlayer(playerId).ifPresent(player ->

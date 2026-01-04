@@ -12,6 +12,6 @@ public class ProxyPlanetUpdateListener implements EventSubscriber<ProxyPlanetUpd
 
     @Override
     public void onEvent(@NotNull ProxyPlanetUpdateEvent event) {
-        INSTANCE.getProxyPlanetManager().add(event.getInstanceId(), event.getPlanetData());
+        INSTANCE.getProxyPlanetManager().add(event.getOriginServerId(), event.getPlanetData());
     }
 }

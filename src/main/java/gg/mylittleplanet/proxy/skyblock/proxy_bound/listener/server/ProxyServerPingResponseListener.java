@@ -14,6 +14,6 @@ public class ProxyServerPingResponseListener implements EventSubscriber<ProxySer
 
     @Override
     public void onEvent(@NotNull ProxyServerPingResponseEvent event) {
-        this.proxyPingManager.onResponse(event.getInstanceId());
+        this.proxyPingManager.onResponse(event.getOriginServerId());
     }
 }

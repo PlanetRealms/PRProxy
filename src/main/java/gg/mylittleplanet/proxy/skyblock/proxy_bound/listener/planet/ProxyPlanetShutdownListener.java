@@ -12,6 +12,6 @@ public class ProxyPlanetShutdownListener implements EventSubscriber<ProxyPlanetS
 
     @Override
     public void onEvent(@NotNull ProxyPlanetShutdownEvent event)  {
-        INSTANCE.getProxyPlanetManager().removeByPlanetId(event.getInstanceId(), event.getPlanetId());
+        INSTANCE.getProxyPlanetManager().removeByPlanetId(event.getOriginServerId(), event.getPlanetId());
     }
 }
