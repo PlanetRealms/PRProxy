@@ -13,7 +13,6 @@ import gg.mylittleplanet.proxy.core.ProxyEventBus;
 import gg.mylittleplanet.proxy.core.ProxyEventBusType;
 import gg.mylittleplanet.proxy.core.annotations.MLPListener;
 import gg.mylittleplanet.proxy.logger.DebugSource;
-import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerDisconnectEvent;
 import gg.mylittleplanet.proxy.skyblock.backend_bound.event.ProxyPlayerPreConnectEvent;
 import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayer;
 import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayerManager;
@@ -125,13 +124,7 @@ public class PlayerConnectionListener {
     @Subscribe
     public void onNetworkQuit(DisconnectEvent event) {
         final Player player = event.getPlayer();
-        INSTANCE.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyPlayerDisconnectEvent(player.getUniqueId(), player.getUsername()));
 
-        if (INSTANCE.getProxy().isShuttingDown()) return;
-
-        this.scheduler.buildTask(INSTANCE, () ->
-                        this.proxyPlayerManager.unloadPlayer(player)
-                )
-                .schedule();
+        this.proxyPlayerManager.sendDisconnectEvent(player);
     }
 }

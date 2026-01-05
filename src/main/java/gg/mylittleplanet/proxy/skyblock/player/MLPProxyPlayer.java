@@ -22,6 +22,8 @@ public class MLPProxyPlayer {
     @Id
     private UUID playerId;
     private @Nullable ProxyServerType lastServerType;
+    private @Nullable UUID lastPlanetId;
+    private @Nullable UUID planetId;
 
     public MLPProxyPlayer(@NotNull UUID playerId) {
         this.playerId = playerId;
