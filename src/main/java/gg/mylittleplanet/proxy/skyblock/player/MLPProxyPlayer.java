@@ -29,6 +29,18 @@ public class MLPProxyPlayer {
         this.playerId = playerId;
     }
 
+    /**
+     * FIXME get a better name for this method
+     * @return Whether we should teleport this player to lobby on join
+     */
+    public boolean isTeleportToLobby() {
+        if (this.lastServerType == null) return true;
+        if (this.lastServerType != ProxyServerType.PLANETS) return false;
+        if (this.planetId == null) return true;
+
+        return !this.planetId.equals(this.lastPlanetId);
+    }
+
     @Override
     public boolean equals(Object obj) {
         if (this == obj) return true;

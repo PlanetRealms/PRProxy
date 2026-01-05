@@ -114,7 +114,7 @@ public class PlayerConnectionListener {
         }
 
         ProxyServerType lastServerType = proxyPlayer.getLastServerType();
-        if (lastServerType == null)
+        if (proxyPlayer.isTeleportToLobby())
             lastServerType = ProxyServerType.LOBBY;
 
         final Optional<RegisteredServer> server = this.proxyServerManager.findBestServer(player, lastServerType);
