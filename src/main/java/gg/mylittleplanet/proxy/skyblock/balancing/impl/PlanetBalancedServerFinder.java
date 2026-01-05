@@ -1,7 +1,7 @@
 package gg.mylittleplanet.proxy.skyblock.balancing.impl;
 
 import com.velocitypowered.api.proxy.server.RegisteredServer;
-import gg.mylittleplanet.proxy.skyblock.balancing.BalanceServerFinder;
+import gg.mylittleplanet.proxy.skyblock.balancing.BalancedServerFinder;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerData;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerType;
 import org.jetbrains.annotations.NotNull;
@@ -12,11 +12,11 @@ import java.util.*;
 
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
-public class PlanetBalanceServerFinder implements BalanceServerFinder {
+public class PlanetBalancedServerFinder implements BalancedServerFinder {
     private final double planetFactor;
     private final double playerFactor;
 
-    public PlanetBalanceServerFinder() {
+    public PlanetBalancedServerFinder() {
         final ConfigurationNode node = INSTANCE.getConfig().node("planet-balance");
 
         this.planetFactor = node.node("planet-factor").getDouble();

@@ -1,8 +1,8 @@
 package gg.mylittleplanet.proxy.skyblock.server;
 
-import gg.mylittleplanet.proxy.skyblock.balancing.BalanceServerFinder;
-import gg.mylittleplanet.proxy.skyblock.balancing.impl.LobbyBalanceServerFinder;
-import gg.mylittleplanet.proxy.skyblock.balancing.impl.PlanetBalanceServerFinder;
+import gg.mylittleplanet.proxy.skyblock.balancing.BalancedServerFinder;
+import gg.mylittleplanet.proxy.skyblock.balancing.impl.LobbyBalancedServerFinder;
+import gg.mylittleplanet.proxy.skyblock.balancing.impl.PlanetBalancedServerFinder;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -10,10 +10,10 @@ import org.jetbrains.annotations.NotNull;
 @RequiredArgsConstructor
 @Getter
 public enum ProxyServerType {
-    LOBBY(false, new LobbyBalanceServerFinder("LOBBY")),
-    PLANETS(true, new PlanetBalanceServerFinder()),
-    NETHER(false, new LobbyBalanceServerFinder("NETHER"));
+    LOBBY(false, new LobbyBalancedServerFinder("LOBBY")),
+    PLANETS(true, new PlanetBalancedServerFinder()),
+    NETHER(false, new LobbyBalancedServerFinder("NETHER"));
 
     private final boolean hostMode;
-    private final @NotNull BalanceServerFinder sorter;
+    private final @NotNull BalancedServerFinder sorter;
 }

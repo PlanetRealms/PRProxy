@@ -1,7 +1,7 @@
 package gg.mylittleplanet.proxy.skyblock.balancing.impl;
 
 import com.velocitypowered.api.proxy.server.RegisteredServer;
-import gg.mylittleplanet.proxy.skyblock.balancing.BalanceServerFinder;
+import gg.mylittleplanet.proxy.skyblock.balancing.BalancedServerFinder;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerData;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerType;
 import lombok.Getter;
@@ -14,7 +14,7 @@ import java.util.stream.Stream;
 
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
-public class LobbyBalanceServerFinder implements BalanceServerFinder {
+public class LobbyBalancedServerFinder implements BalancedServerFinder {
     private final @NotNull String serverTypeName;
     @Getter(lazy = true)
     private final ProxyServerType serverType = ProxyServerType.valueOf(serverTypeName);
@@ -24,7 +24,7 @@ public class LobbyBalanceServerFinder implements BalanceServerFinder {
     private final double highActivityThreshold;
     private final int maxPlayers;
 
-    public LobbyBalanceServerFinder(@NotNull String serverType) {
+    public LobbyBalancedServerFinder(@NotNull String serverType) {
         final ConfigurationNode node = INSTANCE.getConfig().node("join-rate");
 
         this.serverTypeName = serverType;
