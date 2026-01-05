@@ -22,9 +22,23 @@ public class MLPProxyPlayer {
     @Id
     private UUID playerId;
     private @Nullable ProxyServerType lastServerType;
+    private @Nullable UUID lastPlanetId;
+    private @Nullable UUID planetId;
 
     public MLPProxyPlayer(@NotNull UUID playerId) {
         this.playerId = playerId;
+    }
+
+    /**
+     * FIXME get a better name for this method
+     * @return Whether we should teleport this player to lobby on join
+     */
+    public boolean isTeleportToLobby() {
+        if (this.lastServerType == null) return true;
+        if (this.lastServerType != ProxyServerType.PLANETS) return false;
+        if (this.planetId == null) return true;
+
+        return !this.planetId.equals(this.lastPlanetId);
     }
 
     @Override

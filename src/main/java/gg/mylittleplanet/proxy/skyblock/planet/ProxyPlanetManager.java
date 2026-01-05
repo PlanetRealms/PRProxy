@@ -3,6 +3,7 @@ package gg.mylittleplanet.proxy.skyblock.planet;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import gg.mylittleplanet.commons.data.DataMapManager;
+import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayer;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -66,14 +67,23 @@ public class ProxyPlanetManager extends DataMapManager<String, Set<ProxyPlanetDa
     }
 
     /**
-     * Returns the server if it contains the supplied player UUID as a member of a planet.
+     * Returns the server that a planet is currently loaded on, based on the player ID.
      *
      * @param playerId Player ID to check
      * @param serverType Server type to check against
      * @return the server if found, or null if no planet matches
      */
-    public @Nullable RegisteredServer getServerByMembers(@NotNull UUID playerId, @NotNull ProxyServerType serverType) {
-        final ProxyPlanetData planetData = this.getPlanetDataByMembers(playerId);
+    public @Nullable RegisteredServer getServerByPlayerId(@NotNull UUID playerId, @NotNull ProxyServerType serverType) {
+        final MLPProxyPlayer player = INSTANCE.getProxyPlayerManager().get(playerId);
+        final UUID planetId = player.getPlanetId();
+        if (planetId == null) return null;
+
+        final ProxyPlanetData planetData = this.getValues().stream()
+                .flatMap(Set::stream)
+                .filter(data -> data.planetId().equals(planetId))
+                .findFirst()
+                .orElse(null);
+
         // first, let's check the planet data, and see if there's online members in the same server type
         if (planetData != null) {
             RegisteredServer server = null;
@@ -100,20 +110,5 @@ public class ProxyPlanetManager extends DataMapManager<String, Set<ProxyPlanetDa
         }
 
         return null;
-    }
-
-    /**
-     * Returns the planet data if it contains the supplied player UUID as a member.
-     *
-     * @param playerId Player ID to check
-     * @return the planet data if found, or null if no planet matches
-     */
-    public @Nullable ProxyPlanetData getPlanetDataByMembers(@NotNull UUID playerId) {
-        return this.getMap().values()
-                .stream()
-                .flatMap(Collection::stream)
-                .filter(entry -> entry.planetMembers().contains(playerId))
-                .findFirst()
-                .orElse(null);
     }
 }
