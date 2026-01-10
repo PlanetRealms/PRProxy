@@ -19,7 +19,8 @@ public enum DebugSource implements gg.mylittleplanet.commons.logger.DebugSource 
     BACKEND_PING("backend-ping"),
     PLAYER_DATA("player-data"),
     PROXY_EVENT_BUS("proxy-event-bus"),
-    PLANET_EVENTS("planet-events");
+    PLANET_EVENTS("planet-events"),
+    PROXY_SOUNDS("proxy-sounds");
 
     private final @NotNull String id;
 }
