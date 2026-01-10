@@ -1,10 +1,10 @@
 package gg.mylittleplanet.proxy.two_factor_auth.listener;
 
 import gg.mylittleplanet.event.EventSubscriber;
+import gg.mylittleplanet.protocol.event.proxy.two_factor_auth.Proxy2FAVerifySuccessEvent;
 import gg.mylittleplanet.proxy.MLPProxy;
 import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
 import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
-import gg.mylittleplanet.proxy.two_factor_auth.event.Proxy2FAVerifySuccessEvent;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
