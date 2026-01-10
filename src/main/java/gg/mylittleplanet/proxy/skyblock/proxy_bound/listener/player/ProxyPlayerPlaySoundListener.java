@@ -2,10 +2,10 @@ package gg.mylittleplanet.proxy.skyblock.proxy_bound.listener.player;
 
 import com.velocitypowered.api.proxy.ProxyServer;
 import gg.mylittleplanet.event.EventSubscriber;
+import gg.mylittleplanet.protocol.event.proxy.ProxyPlayerPlaySoundEvent;
 import gg.mylittleplanet.proxy.MLPProxy;
 import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
 import gg.mylittleplanet.proxy.logger.DebugSource;
-import gg.mylittleplanet.proxy.skyblock.proxy_bound.event.player.ProxyPlayerPlaySoundEvent;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
