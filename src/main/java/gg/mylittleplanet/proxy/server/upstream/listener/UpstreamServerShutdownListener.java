@@ -1,4 +1,4 @@
-package gg.mylittleplanet.proxy.server.listener;
+package gg.mylittleplanet.proxy.server.upstream.listener;
 
 import gg.mylittleplanet.event.EventSubscriber;
 import gg.mylittleplanet.protocol.event.server.UpstreamServerShutdownEvent;

@@ -26,9 +26,11 @@ import gg.mylittleplanet.event.registry.EventRegistry;
 import gg.mylittleplanet.event.registry.SimpleEventRegistry;
 import gg.mylittleplanet.morphia.Datastore;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
+import gg.mylittleplanet.protocol.MLPProtocol;
 import gg.mylittleplanet.protocol.event.ProtocolEvent;
 import gg.mylittleplanet.protocol.event.ProtocolEventBus;
-import gg.mylittleplanet.protocol.event.server.DownstreamRequestServerInfoEvent;
+import gg.mylittleplanet.protocol.event.server.DownstreamServerInfoRequestEvent;
+import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.proxy.config.ConfigManager;
 import gg.mylittleplanet.proxy.core.ProtocolEventBusType;
 import gg.mylittleplanet.proxy.core.annotations.reflection.MLPAnnotationsReflection;
@@ -55,6 +57,7 @@ import java.util.Map;
 @Getter
 public class MLPProxy {
     public static MLPProxy INSTANCE;
+    public static MLPProtocol PROTOCOL;
     public static MLPCommons COMMONS;
     public static DebugLogger DEBUG_LOGGER;
 
@@ -90,12 +93,13 @@ public class MLPProxy {
         this.dataDir = dataDir;
         DEBUG_LOGGER = DebugLoggerFactory.create(logger, "MLP", DebugLevel.INFO);
         INSTANCE = this;
+        COMMONS = MLPCommons.init(new MLPCommons(Runnable::run));
+        PROTOCOL = MLPProtocol.init(new MLPProtocol(DEBUG_LOGGER, serverId, ProtocolServerType.PROXY));
         CommandAPI.onLoad(new CommandAPIVelocityConfig(proxy, this));
     }
 
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent event) {
-        COMMONS = MLPCommons.init(new MLPCommons(Runnable::run));
         CommandAPI.onEnable();
 
         final GsonBuilder builder = new GsonBuilder()
@@ -175,7 +179,7 @@ public class MLPProxy {
         for (ProtocolEventBusType busType : ProtocolEventBusType.values())
             this.registerEventBus(busType, rabbitConfig);
 
-        this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamRequestServerInfoEvent());
+        this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
     }
 
     private void registerEventBus(ProtocolEventBusType busType, ConfigurationNode rabbitConfig) {
