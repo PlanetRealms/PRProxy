@@ -88,7 +88,7 @@ public class MLPProxy {
     public MLPProxy(ProxyServer proxy, @DataDirectory Path dataDir, Logger logger) {
         this.proxy = proxy;
         this.dataDir = dataDir;
-        DEBUG_LOGGER = DebugLoggerFactory.create(logger, "MLPProxy", DebugLevel.INFO);
+        DEBUG_LOGGER = DebugLoggerFactory.create(logger, "MLP", DebugLevel.INFO);
         INSTANCE = this;
         CommandAPI.onLoad(new CommandAPIVelocityConfig(proxy, this));
     }
