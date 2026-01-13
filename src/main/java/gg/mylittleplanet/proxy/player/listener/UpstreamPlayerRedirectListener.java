@@ -1,0 +1,40 @@
+package gg.mylittleplanet.proxy.player.listener;
+
+import com.velocitypowered.api.proxy.ProxyServer;
+import gg.mylittleplanet.event.EventSubscriber;
+import gg.mylittleplanet.protocol.event.ProtocolEventBus;
+import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerRedirectResponseEvent;
+import gg.mylittleplanet.protocol.event.player.connection.UpstreamPlayerRedirectRequestEvent;
+import gg.mylittleplanet.protocol.server.ProtocolServerType;
+import gg.mylittleplanet.proxy.core.ProtocolEventBusType;
+import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
+import gg.mylittleplanet.proxy.server.BackendServerManager;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.UUID;
+
+import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
+
+@MLPProxyListener(UpstreamPlayerRedirectRequestEvent.class)
+public class UpstreamPlayerRedirectListener implements EventSubscriber<UpstreamPlayerRedirectRequestEvent> {
+    private final ProxyServer proxy = INSTANCE.getProxy();
+    private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
+
+    @Override
+    public void onEvent(@NotNull UpstreamPlayerRedirectRequestEvent event) {
+        final UUID playerId = event.getPlayerId();
+        final ProtocolServerType serverType = event.getServerType();
+        final String instance = event.getOriginServerId();
+        final ProtocolEventBus eventBus = INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK);
+
+        this.proxy.getPlayer(playerId).ifPresent(player ->
+                this.backendServerManager.findBestServer(player, serverType).ifPresentOrElse(server -> {
+                            if (event.isSendToServer())
+                                player.createConnectionRequest(server).fireAndForget();
+
+                            eventBus.postToServer(new DownstreamPlayerRedirectResponseEvent(playerId, server.getServerInfo().getName()), instance);
+                        },
+                        () -> eventBus.postToServer(new DownstreamPlayerRedirectResponseEvent(playerId, null), instance))
+        );
+    }
+}
