@@ -1,7 +1,6 @@
 package gg.mylittleplanet.proxy;
 
 import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.inject.Inject;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
@@ -34,12 +33,13 @@ import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.proxy.config.ConfigManager;
 import gg.mylittleplanet.proxy.core.ProtocolEventBusType;
 import gg.mylittleplanet.proxy.core.annotations.reflection.MLPAnnotationsReflection;
+import gg.mylittleplanet.proxy.gson.GsonFactory;
 import gg.mylittleplanet.proxy.logger.DebugLoggerFactory;
 import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
 import gg.mylittleplanet.proxy.redirect.RedirectedPlayerManager;
-import gg.mylittleplanet.proxy.server.BackendServerPingManager;
 import gg.mylittleplanet.proxy.server.BackendServerManager;
+import gg.mylittleplanet.proxy.server.BackendServerPingManager;
 import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
@@ -61,52 +61,49 @@ public class MLPProxy {
     public static MLPCommons COMMONS;
     public static DebugLogger DEBUG_LOGGER;
 
-    private final String serverId = "proxy";
+    private final String serverId;
     private final ProxyServer proxy;
     private final Path dataDir;
-    // private final Logger logger;
-    private Gson gson;
-    private FileLoader fileLoader;
-    private ConfigManager configManager;
-    private ConfigurationNode config;
-
     private final EventRegistry<ProtocolEvent> localEventRegistry = new SimpleEventRegistry<>(ProtocolEvent.class);
-    private RabbitManager rabbitManager;
-    private EventBus<ProtocolEvent> localEventBus;
     private final Map<ProtocolEventBusType, ProtocolEventBus> eventBusMap = new EnumMap<>(ProtocolEventBusType.class);
-    private RabbitListener<ProtocolEvent> rabbitListener;
-
-    private CodecRegistry codecRegistry;
-    private Datastore mongoDatastore;
-
     private final TwoFactorAuthManager twoFactorAuthManager = new TwoFactorAuthManager();
     private final ProxyPlanetManager proxyPlanetManager = new ProxyPlanetManager();
     private final BackendServerManager backendServerManager = new BackendServerManager();
     private final RedirectedPlayerManager redirectedPlayerManager = new RedirectedPlayerManager();
     private final BackendServerPingManager backendServerPingManager = new BackendServerPingManager();
-
+    // private final Logger logger;
+    private final GsonFactory gsonFactory = new GsonFactory();
+    private Gson gson;
+    private FileLoader fileLoader;
+    private ConfigManager configManager;
+    private ConfigurationNode config;
+    private RabbitManager rabbitManager;
+    private EventBus<ProtocolEvent> localEventBus;
+    private RabbitListener<ProtocolEvent> rabbitListener;
+    private CodecRegistry codecRegistry;
+    private Datastore mongoDatastore;
     private MLPProxyPlayerManager proxyPlayerManager;
 
     @Inject
     public MLPProxy(ProxyServer proxy, @DataDirectory Path dataDir, Logger logger) {
         this.proxy = proxy;
         this.dataDir = dataDir;
+        this.serverId = MLPProtocol.PROXY_SEVER_ID;
         DEBUG_LOGGER = DebugLoggerFactory.create(logger, "MLP", DebugLevel.INFO);
         INSTANCE = this;
         COMMONS = MLPCommons.init(new MLPCommons(Runnable::run));
-        PROTOCOL = MLPProtocol.init(new MLPProtocol(DEBUG_LOGGER, serverId, ProtocolServerType.PROXY));
+        PROTOCOL = MLPProtocol.init(new MLPProtocol(
+                DEBUG_LOGGER,
+                serverId,
+                ProtocolServerType.PROXY
+        ));
         CommandAPI.onLoad(new CommandAPIVelocityConfig(proxy, this));
     }
 
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent event) {
         CommandAPI.onEnable();
-
-        final GsonBuilder builder = new GsonBuilder()
-                .serializeNulls()
-                .enableComplexMapKeySerialization();
-        MLPAnnotationsReflection.registerGsonAdapters(this.getClass().getPackageName(), builder);
-        this.gson = builder.create();
+        this.gson = gsonFactory.withAnnotations().create();
 
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
         this.configManager = new ConfigManager(fileLoader);
