@@ -12,7 +12,6 @@ public class UpstreamServerStartupListener implements ProtocolEventSubscriber<Up
 
     @Override
     public void onEventInternal(@NotNull UpstreamServerStartupEvent event) {
-        System.out.println("ADD ORIGIN SERVER " + event.getOriginServerId() + " " + event.getServerData());
         INSTANCE.getBackendServerManager().add(event.getOriginServerId(), event.getServerData());
     }
 }

@@ -19,6 +19,7 @@ import gg.mylittleplanet.event.EventSubscriber;
 import gg.mylittleplanet.event.EventSubscription;
 import gg.mylittleplanet.event.bus.EventBus;
 import gg.mylittleplanet.event.bus.SimpleEventBus;
+import gg.mylittleplanet.event.impl.rabbitmq.RabbitEventBus;
 import gg.mylittleplanet.event.impl.rabbitmq.RabbitListener;
 import gg.mylittleplanet.event.impl.rabbitmq.RabbitManager;
 import gg.mylittleplanet.event.registry.EventRegistry;
@@ -193,7 +194,7 @@ public class MLPProxy {
 
         try {
             final String queueName = this.serverId + "." + busType.getQueueNameSuffix();
-            this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange);
+            this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange, RabbitEventBus.BROADCAST_KEY, serverId);
             this.rabbitListener.startListening(queueName);
         } catch (IOException e) {
             throw new RuntimeException("Failed to initialize RabbitMQ event bus for " + busType.name(), e);

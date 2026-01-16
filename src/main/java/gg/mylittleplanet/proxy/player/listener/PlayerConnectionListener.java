@@ -103,9 +103,6 @@ public class PlayerConnectionListener {
         if (targetServer == null) return;
 
         final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
-        System.out.println("BACKEND SERVER MANAGER: " + this.backendServerManager.getKeys());
-        System.out.println("BACKEND SERVER DATA: " + this.backendServerManager.get(targetServer));
-        System.out.println("TARGET SERVER: " + targetServer);
         proxyPlayer.setLastServerType(this.backendServerManager.get(targetServer).serverType());
 
         final String previousServerName = previousServer == null ?
