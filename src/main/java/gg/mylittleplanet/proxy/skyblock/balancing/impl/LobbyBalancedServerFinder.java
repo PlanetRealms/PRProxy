@@ -1,7 +1,9 @@
 package gg.mylittleplanet.proxy.skyblock.balancing.impl;
 
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import gg.mylittleplanet.proxy.logger.DebugSource;
 import gg.mylittleplanet.proxy.skyblock.balancing.BalancedServerFinder;
+import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayer;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerData;
 import gg.mylittleplanet.proxy.skyblock.server.ProxyServerType;
 import lombok.Getter;
@@ -13,6 +15,7 @@ import java.util.*;
 import java.util.stream.Stream;
 
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
+import static gg.mylittleplanet.proxy.MLPProxy.DEBUG_LOGGER;
 
 public class LobbyBalancedServerFinder implements BalancedServerFinder {
     private final @NotNull String serverTypeName;
@@ -34,12 +37,19 @@ public class LobbyBalancedServerFinder implements BalancedServerFinder {
     }
 
     @Override
-    public @Nullable RegisteredServer findServer(@NotNull UUID playerId, @NotNull List<@NotNull ProxyServerData> servers) {
+    public @Nullable RegisteredServer findServer(@NotNull MLPProxyPlayer player, @NotNull List<@NotNull ProxyServerData> servers) {
+        final UUID playerId = player.getPlayerId();
+
         this.addEvent(playerId);
 
         final RegisteredServer possibleServer = INSTANCE.getProxyPlanetManager().getServerByPlayerId(playerId, this.getServerType());
-        if (possibleServer != null)
+        if (possibleServer != null) {
+            DEBUG_LOGGER.debug(
+                    DebugSource.LOBBY_BALANCING,
+                    "Sending player " + playerId + " to server " + possibleServer.getServerInfo().getName() + " (members of planet found in another server)"
+            );
             return possibleServer;
+        }
 
         final double rate = this.getJoinRate();
 
@@ -47,8 +57,9 @@ public class LobbyBalancedServerFinder implements BalancedServerFinder {
                 .stream()
                 .map(serverData -> TemporaryServerInfo.create(serverData.serverId()));
 
+        final boolean highActivity = rate > this.highActivityThreshold;
         final List<TemporaryServerInfo> serverInfos;
-        if (rate < this.highActivityThreshold)
+        if (highActivity)
             serverInfos = stream
                     .filter(serverInfo -> serverInfo.players() < this.maxPlayers)
                     .sorted(Collections.reverseOrder(Comparator.comparingInt(TemporaryServerInfo::players)))
@@ -58,10 +69,21 @@ public class LobbyBalancedServerFinder implements BalancedServerFinder {
                     .sorted(Comparator.comparingInt(TemporaryServerInfo::players))
                     .toList();
 
-        if (serverInfos.isEmpty())
+        if (serverInfos.isEmpty()) {
+            DEBUG_LOGGER.error(
+                    DebugSource.LOBBY_BALANCING,
+                    "No suitable server found for player " + playerId
+            );
             return null;
+        }
 
-        return serverInfos.getFirst().server();
+        final RegisteredServer server = serverInfos.getFirst().server();
+        DEBUG_LOGGER.debug(
+                DebugSource.LOBBY_BALANCING,
+                "Sending player " + playerId + " to server " + server.getServerInfo().getName() + " (join rate: " + rate + ", is high activity: " + highActivity + ")"
+        );
+
+        return server;
     }
 
     public void addEvent(@NotNull UUID playerId) {

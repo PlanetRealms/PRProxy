@@ -2,6 +2,7 @@ package gg.mylittleplanet.proxy.skyblock.player;
 
 import com.google.common.cache.CacheBuilder;
 import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import gg.mylittleplanet.commons.mongo.MongoDataMapManager;
 import gg.mylittleplanet.morphia.Datastore;
@@ -23,7 +24,6 @@ import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
  */
 public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPlayer> {
     private final Map<UUID, CompletableFuture<ProxyPlayerDisconnectHandledEvent>> waitingForDisconnect = new HashMap<>();
-
 
     public MLPProxyPlayerManager(@NotNull Datastore datastore) {
         super(
@@ -57,9 +57,14 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
         if (this.get(player) == null) return;
 
         final UUID playerId = player.getUniqueId();
-        final String serverName = player.getCurrentServer().get().getServerInfo().getName();
+        INSTANCE.getRedirectedPlayerManager().remove(playerId);
 
         INSTANCE.getBus(ProxyEventBusType.SKYBLOCK).post(new ProxyPlayerDisconnectEvent(playerId, player.getUsername()));
+
+        final Optional<ServerConnection> currentServer = player.getCurrentServer();
+        if (currentServer.isEmpty()) return; // no server found, probably crashed or closed
+
+        final String serverName = currentServer.get().getServerInfo().getName();
 
         final CompletableFuture<ProxyPlayerDisconnectHandledEvent> completableFuture = new CompletableFuture<>();
         completableFuture.thenAccept(event -> {
@@ -108,6 +113,8 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
         System.out.println("Unloading player " + playerId);
 
         final ProxyServerType serverType = INSTANCE.getProxyServerManager().get(serverName).serverType();
+
+        System.out.println(mlpPlayer);
 
         mlpPlayer.setLastServerType(serverType);
         mlpPlayer.setLastPlanetId(lastPlanetId);
