@@ -1,17 +1,17 @@
-package gg.mylittleplanet.proxy.player.listener;
+package gg.mylittleplanet.proxy.player.listener.upstream;
 
-import gg.mylittleplanet.event.EventSubscriber;
+import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.player.UpstreamPlayerPlanetIdChangeEvent;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
 import org.jetbrains.annotations.NotNull;
 
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
-public class UpstreamPlayerPlanetIdChangeListener implements EventSubscriber<UpstreamPlayerPlanetIdChangeEvent> {
+public class UpstreamPlayerPlanetIdChangeListener implements ProtocolEventSubscriber<UpstreamPlayerPlanetIdChangeEvent> {
     private final MLPProxyPlayerManager playerManager = INSTANCE.getProxyPlayerManager();
 
     @Override
-    public void onEvent(@NotNull UpstreamPlayerPlanetIdChangeEvent event) {
+    public void onEventInternal(@NotNull UpstreamPlayerPlanetIdChangeEvent event) {
         this.playerManager.setPlayerPlanetId(event.getPlayerId(), event.getNewPlanetId());
     }
 }

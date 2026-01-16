@@ -49,14 +49,20 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
                 .schedule();
     }
 
-    public MLPProxyPlayer get(@NotNull Player player) {
+    public MLPProxyPlayer getFromCache(@NotNull Player player) {
         return this.getFromCache(player.getUniqueId());
     }
 
     public void sendDisconnectEvent(@NotNull Player player) {
-        if (this.get(player) == null) return;
+        if (this.getFromCache(player) == null) return;
 
         final UUID playerId = player.getUniqueId();
+        final var currentServerOpt = player.getCurrentServer();
+        // FIXME not sure if this is correct and should be there?
+        if (currentServerOpt.isEmpty()) {
+            this.removeFromCache(playerId);
+            return;
+        }
         final String serverName = player.getCurrentServer().get().getServerInfo().getName();
 
         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamPlayerDisconnectEvent(playerId, player.getUsername()));

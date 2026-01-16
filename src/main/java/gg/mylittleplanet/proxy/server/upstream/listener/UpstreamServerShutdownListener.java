@@ -1,6 +1,6 @@
 package gg.mylittleplanet.proxy.server.upstream.listener;
 
-import gg.mylittleplanet.event.EventSubscriber;
+import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.server.UpstreamServerShutdownEvent;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
@@ -14,13 +14,13 @@ import java.util.UUID;
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 @MLPProxyListener(UpstreamServerShutdownEvent.class)
-public class UpstreamServerShutdownListener implements EventSubscriber<UpstreamServerShutdownEvent> {
+public class UpstreamServerShutdownListener implements ProtocolEventSubscriber<UpstreamServerShutdownEvent> {
     private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
     private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();
     private final RedirectedPlayerManager redirectedPlayerManager = INSTANCE.getRedirectedPlayerManager();
 
     @Override
-    public void onEvent(@NotNull UpstreamServerShutdownEvent event) {
+    public void onEventInternal(@NotNull UpstreamServerShutdownEvent event) {
         final String serverId = event.getOriginServerId();
         final ProtocolServerType sourceServerType = this.backendServerManager.getAndRemove(serverId).serverType();
         final ProtocolServerType newServerType = this.getNextServerType(sourceServerType);

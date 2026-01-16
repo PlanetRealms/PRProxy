@@ -90,6 +90,11 @@ public class MLPProxy {
         this.dataDir = dataDir;
         this.serverId = MLPProtocol.PROXY_SEVER_ID;
         DEBUG_LOGGER = DebugLoggerFactory.create(logger, "MLP", DebugLevel.INFO);
+
+        DEBUG_LOGGER.setSourceLevel(DebugSourceImpl.PLAYER_CONNECTION, DebugLevel.TRACE);
+        DEBUG_LOGGER.setSourceLevel(DebugSourceImpl.PROTOCOL_EVENT_BUS, DebugLevel.TRACE);
+        DEBUG_LOGGER.setSourceLevel(DebugSourceImpl.PLANET_EVENTS, DebugLevel.TRACE);
+
         INSTANCE = this;
         COMMONS = MLPCommons.init(new MLPCommons(Runnable::run));
         PROTOCOL = MLPProtocol.init(new MLPProtocol(
@@ -181,7 +186,8 @@ public class MLPProxy {
 
     private void registerEventBus(ProtocolEventBusType busType, ConfigurationNode rabbitConfig) {
         final String exchange = rabbitConfig.node("events-exchange").node(busType.name()).getString();
-        if (exchange == null) return;
+        if (exchange == null)
+            throw new IllegalStateException("RabbitMQ exchange for " + busType.name() + " is not configured.");
 
         final ProtocolEventBus eventBus = new ProtocolEventBus(exchange, this.gson, this.rabbitManager.getChannel(), this.serverId);
 
@@ -190,7 +196,7 @@ public class MLPProxy {
             this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange);
             this.rabbitListener.startListening(queueName);
         } catch (IOException e) {
-            DEBUG_LOGGER.error(DebugSourceImpl.RABBITMQ, "Error initializing RabbitMQ " + busType.name() + " bus", e);
+            throw new RuntimeException("Failed to initialize RabbitMQ event bus for " + busType.name(), e);
         }
 
         this.eventBusMap.put(busType, eventBus);

@@ -1,6 +1,6 @@
 package gg.mylittleplanet.proxy.two_factor_auth.listener;
 
-import gg.mylittleplanet.event.EventSubscriber;
+import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.two_factor_auth.Upstream2FAVerifyStartEvent;
 import gg.mylittleplanet.proxy.MLPProxy;
 import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
@@ -10,11 +10,11 @@ import org.jetbrains.annotations.NotNull;
 
 @MLPProxyListener(Upstream2FAVerifyStartEvent.class)
 @RequiredArgsConstructor
-public class Upstream2FAVerifyStartListener implements EventSubscriber<Upstream2FAVerifyStartEvent> {
+public class Upstream2FAVerifyStartListener implements ProtocolEventSubscriber<Upstream2FAVerifyStartEvent> {
     private final TwoFactorAuthManager manager = MLPProxy.INSTANCE.getTwoFactorAuthManager();
 
     @Override
-    public void onEvent(@NotNull Upstream2FAVerifyStartEvent event) {
+    public void onEventInternal(@NotNull Upstream2FAVerifyStartEvent event) {
         manager.add(event.getPlayerId());
     }
 }

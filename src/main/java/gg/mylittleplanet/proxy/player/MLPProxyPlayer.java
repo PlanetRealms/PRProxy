@@ -13,7 +13,7 @@ import java.util.UUID;
  * Represents a player in the MLPProxy system.
  * This class is used to store player data in the database and manage player-related operations.
  */
-@Entity(value = "proxy_players", useDiscriminator = false)
+@Entity(value = "proxy.players", useDiscriminator = false)
 @Getter
 @Setter
 @AllArgsConstructor

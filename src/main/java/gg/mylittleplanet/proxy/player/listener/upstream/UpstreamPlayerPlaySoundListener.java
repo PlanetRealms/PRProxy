@@ -1,8 +1,8 @@
-package gg.mylittleplanet.proxy.player.listener;
+package gg.mylittleplanet.proxy.player.listener.upstream;
 
 import com.velocitypowered.api.proxy.ProxyServer;
-import gg.mylittleplanet.event.EventSubscriber;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
+import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.player.UpstreamPlayerPlaySoundEvent;
 import gg.mylittleplanet.proxy.MLPProxy;
 import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
@@ -11,11 +11,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.UUID;
 
 @MLPProxyListener(UpstreamPlayerPlaySoundEvent.class)
-public class UpstreamPlayerPlaySoundListener implements EventSubscriber<UpstreamPlayerPlaySoundEvent> {
+public class UpstreamPlayerPlaySoundListener implements ProtocolEventSubscriber<UpstreamPlayerPlaySoundEvent> {
     private final ProxyServer proxyServer = MLPProxy.INSTANCE.getProxy();
 
     @Override
-    public void onEvent(@NotNull UpstreamPlayerPlaySoundEvent event) {
+    public void onEventInternal(@NotNull UpstreamPlayerPlaySoundEvent event) {
         final UUID playerId = event.getPlayerId();
         proxyServer.getPlayer(playerId)
                 .ifPresentOrElse(

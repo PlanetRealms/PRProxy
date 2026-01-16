@@ -1,8 +1,8 @@
-package gg.mylittleplanet.proxy.player.listener;
+package gg.mylittleplanet.proxy.player.listener.upstream;
 
 import com.velocitypowered.api.proxy.ProxyServer;
-import gg.mylittleplanet.event.EventSubscriber;
 import gg.mylittleplanet.protocol.event.ProtocolEventBus;
+import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerRedirectResponseEvent;
 import gg.mylittleplanet.protocol.event.player.connection.UpstreamPlayerRedirectRequestEvent;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
@@ -16,14 +16,14 @@ import java.util.UUID;
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 @MLPProxyListener(UpstreamPlayerRedirectRequestEvent.class)
-public class UpstreamPlayerRedirectListener implements EventSubscriber<UpstreamPlayerRedirectRequestEvent> {
+public class UpstreamPlayerRedirectListener implements ProtocolEventSubscriber<UpstreamPlayerRedirectRequestEvent> {
     private final ProxyServer proxy = INSTANCE.getProxy();
     private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
 
     @Override
-    public void onEvent(@NotNull UpstreamPlayerRedirectRequestEvent event) {
+    public void onEventInternal(@NotNull UpstreamPlayerRedirectRequestEvent event) {
         final UUID playerId = event.getPlayerId();
-        final ProtocolServerType serverType = event.getServerType();
+        final ProtocolServerType serverType = event.getServerRedirectType();
         final String instance = event.getOriginServerId();
         final ProtocolEventBus eventBus = INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK);
 

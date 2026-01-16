@@ -27,7 +27,7 @@ import static gg.mylittleplanet.proxy.MLPProxy.DEBUG_LOGGER;
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 @MLPListener
-public class UpstreamPlayerConnectionListener {
+public class PlayerConnectionListener {
     private final RedirectedPlayerManager redirectedPlayerManager = INSTANCE.getRedirectedPlayerManager();
     private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
     private final MLPProxyPlayerManager proxyPlayerManager = INSTANCE.getProxyPlayerManager();
@@ -35,6 +35,7 @@ public class UpstreamPlayerConnectionListener {
 
     @Subscribe
     public void onPlayerLogin(LoginEvent event, Continuation continuation) {
+        DEBUG_LOGGER.info(DebugSourceImpl.PLAYER_CONNECTION, "Handling login event for " + event.getPlayer().getUsername());
         this.scheduler.buildTask(INSTANCE, () -> {
                     try {
                         final Player player = event.getPlayer();
@@ -58,6 +59,7 @@ public class UpstreamPlayerConnectionListener {
 
     @Subscribe
     public void onServerConnect(ServerPreConnectEvent event) {
+        DEBUG_LOGGER.info(DebugSourceImpl.PLAYER_CONNECTION, "Handling server connect event for " + event.getPlayer().getUsername());
         final Player player = event.getPlayer();
         final UUID playerId = player.getUniqueId();
         final String username = player.getUsername();
@@ -66,6 +68,11 @@ public class UpstreamPlayerConnectionListener {
         final ProtocolEventBus bus = INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK);
 
         String targetServer = event.getOriginalServer().getServerInfo().getName();
+        DEBUG_LOGGER.info(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Player " + username + " is connecting to server " + targetServer +
+                        (previousServer != null ? " from " + previousServer.getServerInfo().getName() : " with no previous server")
+        );
         if (previousServer != null) {
             if (this.redirectedPlayerManager.has(playerId)) {
                 final ProtocolServerType serverType = this.redirectedPlayerManager.get(playerId);
@@ -73,6 +80,12 @@ public class UpstreamPlayerConnectionListener {
                 // The redirected player manager can also return a LOBBY fallback in case there's no server available.
                 // In case both the previous server type and lobby are unavailable, this will result in a denied response, kicking the player.
                 final Optional<RegisteredServer> server = this.backendServerManager.findBestServer(player, serverType);
+                DEBUG_LOGGER.info(
+                        DebugSourceImpl.PLAYER_CONNECTION,
+                        "Redirecting player " + username + " to server " +
+                                server.map(s -> s.getServerInfo().getName()).orElse("none") +
+                                " of type " + serverType
+                );
 
                 event.setResult(server
                         .map(ServerPreConnectEvent.ServerResult::allowed)
@@ -90,21 +103,31 @@ public class UpstreamPlayerConnectionListener {
         if (targetServer == null) return;
 
         final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
+        System.out.println("BACKEND SERVER MANAGER: " + this.backendServerManager.getKeys());
+        System.out.println("BACKEND SERVER DATA: " + this.backendServerManager.get(targetServer));
+        System.out.println("TARGET SERVER: " + targetServer);
         proxyPlayer.setLastServerType(this.backendServerManager.get(targetServer).serverType());
 
         final String previousServerName = previousServer == null ?
                 null :
                 previousServer.getServerInfo().getName();
 
+        DEBUG_LOGGER.info(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Posting DownstreamPlayerPreConnectEvent for player " + username +
+                        " connecting from " + (previousServerName != null ? previousServerName : "none") +
+                        " to " + targetServer
+        );
         bus.post(new DownstreamPlayerPreConnectEvent(playerId, username, previousServerName, targetServer));
     }
 
     @Subscribe
     public void onChooseInitial(PlayerChooseInitialServerEvent event) {
+        DEBUG_LOGGER.info(DebugSourceImpl.PLAYER_CONNECTION, "Handling choose initial server event for " + event.getPlayer().getUsername());
         final Player player = event.getPlayer();
         final String username = player.getUsername();
 
-        final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.get(player);
+        final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(player);
         if (proxyPlayer == null) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.PLAYER_DATA,
@@ -114,15 +137,30 @@ public class UpstreamPlayerConnectionListener {
         }
 
         ProtocolServerType lastServerType = proxyPlayer.getLastServerType();
-        if (proxyPlayer.isTeleportToLobby())
+        DEBUG_LOGGER.info(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Last server type for player " + username + " is " + lastServerType
+        );
+        if (proxyPlayer.isTeleportToLobby()) {
             lastServerType = ProtocolServerType.LOBBY;
+            DEBUG_LOGGER.info(
+                    DebugSourceImpl.PLAYER_CONNECTION,
+                    "Player " + username + " is set to teleport to lobby. Overriding last server type to LOBBY."
+            );
+        }
 
         final Optional<RegisteredServer> server = this.backendServerManager.findBestServer(player, lastServerType);
+        DEBUG_LOGGER.info(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Choosing initial server for player " + username + ": " +
+                        server.map(s -> s.getServerInfo().getName()).orElse("NONE")
+        );
         event.setInitialServer(server.orElse(null));
     }
 
     @Subscribe
     public void onNetworkQuit(DisconnectEvent event) {
+        DEBUG_LOGGER.info(DebugSourceImpl.PLAYER_CONNECTION, "Handling disconnect event for " + event.getPlayer().getUsername());
         final Player player = event.getPlayer();
 
         this.proxyPlayerManager.sendDisconnectEvent(player);
