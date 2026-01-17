@@ -16,7 +16,9 @@ public class UpstreamPlayerPlaySoundListener implements ProtocolEventSubscriber<
 
     @Override
     public void onEventInternal(@NotNull UpstreamPlayerPlaySoundEvent event) {
+        System.out.println("EVENT UPSTREAM PLAY SOUND RECEIVED");
         final UUID playerId = event.getPlayerId();
+        System.out.println("PROXY PLAYER IS = " + proxyServer.getPlayer(playerId).isPresent());
         proxyServer.getPlayer(playerId)
                 .ifPresentOrElse(
                         player -> event.getSound().play(player),
