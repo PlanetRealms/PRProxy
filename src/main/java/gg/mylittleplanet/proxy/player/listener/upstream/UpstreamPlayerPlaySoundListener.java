@@ -8,22 +8,21 @@ import gg.mylittleplanet.proxy.MLPProxy;
 import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.UUID;
-
 @MLPProxyListener(UpstreamPlayerPlaySoundEvent.class)
 public class UpstreamPlayerPlaySoundListener implements ProtocolEventSubscriber<UpstreamPlayerPlaySoundEvent> {
     private final ProxyServer proxyServer = MLPProxy.INSTANCE.getProxy();
 
     @Override
     public void onEventInternal(@NotNull UpstreamPlayerPlaySoundEvent event) {
-        final UUID playerId = event.getPlayerId();
-        proxyServer.getPlayer(playerId)
-                .ifPresentOrElse(
-                        player -> event.getSound().play(player),
-                        () -> MLPProxy.DEBUG_LOGGER.error(
-                                DebugSourceImpl.PROTOCOL_COMMUNICATION,
-                                "Could not play sound for proxy player " + playerId + " - player not found!"
+        event.getPlayersIds().forEach(playerId ->
+                proxyServer.getPlayer(playerId)
+                        .ifPresentOrElse(
+                                player -> event.getSound().play(player),
+                                () -> MLPProxy.DEBUG_LOGGER.error(
+                                        DebugSourceImpl.PROTOCOL_COMMUNICATION,
+                                        "Could not play sound for proxy player " + playerId + " - player not found!"
+                                )
                         )
-                );
+        );
     }
 }
