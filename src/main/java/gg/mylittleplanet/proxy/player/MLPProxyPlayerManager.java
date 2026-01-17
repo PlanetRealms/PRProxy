@@ -58,17 +58,10 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
 
         final UUID playerId = player.getUniqueId();
         INSTANCE.getRedirectedPlayerManager().remove(playerId);
-        final var currentServerOpt = player.getCurrentServer();
-        // FIXME not sure if this is correct and should be there?
-        if (currentServerOpt.isEmpty()) {
-            this.removeFromCache(playerId);
-            return;
-        }
-
         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamPlayerDisconnectEvent(playerId, player.getUsername()));
 
         final Optional<ServerConnection> currentServer = player.getCurrentServer();
-		// FIXME add a print??
+		// FIXME add a print?? and maybe remove from cache here as well??
         if (currentServer.isEmpty()) return; // no server found, probably crashed or closed
 
         final String serverName = currentServer.get().getServerInfo().getName();
