@@ -21,7 +21,7 @@ public class UpstreamPlayerPlaySoundListener implements ProtocolEventSubscriber<
                 .ifPresentOrElse(
                         player -> event.getSound().play(player),
                         () -> MLPProxy.DEBUG_LOGGER.error(
-                                DebugSourceImpl.PROXY_SOUNDS,
+                                DebugSourceImpl.PROTOCOL_COMMUNICATION,
                                 "Could not play sound for proxy player " + playerId + " - player not found!"
                         )
                 );
