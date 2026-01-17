@@ -1,10 +1,11 @@
 package gg.mylittleplanet.proxy.balancing.impl;
 
 import com.velocitypowered.api.proxy.server.RegisteredServer;
-import gg.mylittleplanet.proxy.skyblock.player.MLPProxyPlayer;
+import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.server.ProtocolServerData;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.proxy.balancing.BalancedServerFinder;
+import gg.mylittleplanet.proxy.player.MLPProxyPlayer;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -43,7 +44,7 @@ public class LobbyBalancedServerFinder implements BalancedServerFinder {
         final RegisteredServer possibleServer = INSTANCE.getProxyPlanetManager().getServerByPlayerId(playerId, this.getServerType());
         if (possibleServer != null) {
             DEBUG_LOGGER.debug(
-                    DebugSource.LOBBY_BALANCING,
+                    DebugSourceImpl.LOBBY_BALANCING,
                     "Sending player " + playerId + " to server " + possibleServer.getServerInfo().getName() + " (members of planet found in another server)"
             );
             return possibleServer;
@@ -69,7 +70,7 @@ public class LobbyBalancedServerFinder implements BalancedServerFinder {
 
         if (serverInfos.isEmpty()) {
             DEBUG_LOGGER.error(
-                    DebugSource.LOBBY_BALANCING,
+                    DebugSourceImpl.LOBBY_BALANCING,
                     "No suitable server found for player " + playerId
             );
             return null;
@@ -77,7 +78,7 @@ public class LobbyBalancedServerFinder implements BalancedServerFinder {
 
         final RegisteredServer server = serverInfos.getFirst().server();
         DEBUG_LOGGER.debug(
-                DebugSource.LOBBY_BALANCING,
+                DebugSourceImpl.LOBBY_BALANCING,
                 "Sending player " + playerId + " to server " + server.getServerInfo().getName() + " (join rate: " + rate + ", is high activity: " + highActivity + ")"
         );
 

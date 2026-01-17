@@ -1,9 +1,10 @@
 package gg.mylittleplanet.proxy.balancing.impl;
 
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.server.ProtocolServerData;
-import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.proxy.balancing.BalancedServerFinder;
+import gg.mylittleplanet.proxy.player.MLPProxyPlayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurationNode;
@@ -25,7 +26,7 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder {
     }
 
     @Override
-    public @Nullable RegisteredServer findServer(@NotNull MLPProxyPlayer player, @NotNull List<@NotNull ProxyServerData> servers) {
+    public @Nullable RegisteredServer findServer(@NotNull MLPProxyPlayer player, @NotNull List<@NotNull ProtocolServerData> servers) {
         final UUID playerId = player.getPlayerId();
         final UUID planetId = player.getPlanetId();
 
@@ -35,7 +36,7 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder {
                 final RegisteredServer possibleServer = INSTANCE.getProxy().getServer(possibleServerName).orElseThrow();
 
                 DEBUG_LOGGER.debug(
-                        DebugSource.PLANET_BALANCING,
+                        DebugSourceImpl.PLANET_BALANCING,
                         "Sending player " + playerId + " to server " + possibleServerName + " (planet already loaded)"
                 );
 
@@ -51,7 +52,7 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder {
 
         if (serverInfos.isEmpty()) {
             DEBUG_LOGGER.error(
-                    DebugSource.PLANET_BALANCING,
+                    DebugSourceImpl.PLANET_BALANCING,
                     "No suitable server found for player " + playerId
             );
             return null;
@@ -59,7 +60,7 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder {
 
         final RegisteredServer server = serverInfos.getFirst().server();
         DEBUG_LOGGER.debug(
-                DebugSource.PLANET_BALANCING,
+                DebugSourceImpl.PLANET_BALANCING,
                 "Sending player " + playerId + " to server " + server.getServerInfo().getName()
         );
         return server;

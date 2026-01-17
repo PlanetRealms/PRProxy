@@ -35,7 +35,7 @@ public class MLPProxyPlayer {
      */
     public boolean isTeleportToLobby() {
         if (this.lastServerType == null
-                || this.lastServerType != ProxyServerType.PLANETS
+                || this.lastServerType != ProtocolServerType.PLANETS
                 || this.planetId == null)
             return true;
 

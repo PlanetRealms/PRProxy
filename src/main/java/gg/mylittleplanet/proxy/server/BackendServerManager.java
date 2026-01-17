@@ -1,11 +1,11 @@
 package gg.mylittleplanet.proxy.server;
 
-import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import gg.mylittleplanet.commons.data.DataMapManager;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.server.ProtocolServerData;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
+import gg.mylittleplanet.proxy.player.MLPProxyPlayer;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -15,11 +15,11 @@ import static gg.mylittleplanet.proxy.MLPProxy.DEBUG_LOGGER;
 
 public class BackendServerManager extends DataMapManager<String, ProtocolServerData> {
 
-    public @NotNull Optional<@NotNull RegisteredServer> findBestServer(@NotNull Player player, @NotNull ProtocolServerType serverType) {
+    public @NotNull Optional<@NotNull RegisteredServer> findBestServer(@NotNull MLPProxyPlayer player, @NotNull ProtocolServerType serverType) {
         final List<ProtocolServerData> available = this.getFilteredServers(serverType);
         DEBUG_LOGGER.info(
                 DebugSourceImpl.PLAYER_CONNECTION,
-                "Finding best server for player " + player.getUsername() + " of type " + serverType +
+                "Finding best server for player " + player.getPlayerId() + " of type " + serverType +
                         " All servers: " + this.getKeys() + ". Available servers: " + available.stream()
                         .map(ProtocolServerData::serverId)
                         .toList()
@@ -31,7 +31,7 @@ public class BackendServerManager extends DataMapManager<String, ProtocolServerD
 
         return Optional.ofNullable(
                 backendServerType.getSorter()
-                        .findServer(player.getUniqueId(), available)
+                        .findServer(player, available)
         );
     }
 

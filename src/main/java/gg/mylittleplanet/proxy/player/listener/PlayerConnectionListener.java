@@ -104,7 +104,7 @@ public class PlayerConnectionListener {
         }
 
         DEBUG_LOGGER.debug(
-                DebugSource.SERVER_CONNECTION,
+                DebugSourceImpl.PLAYER_CONNECTION,
                 "Connecting player " + username + " to server " + targetServer + " (original server: " + originalServer + ")"
         );
 
@@ -153,7 +153,7 @@ public class PlayerConnectionListener {
             );
         }
 
-        final Optional<RegisteredServer> server = this.proxyServerManager.findBestServer(proxyPlayer, lastServerType);
+        final Optional<RegisteredServer> server = this.backendServerManager.findBestServer(proxyPlayer, lastServerType);
         DEBUG_LOGGER.info(
                 DebugSourceImpl.PLAYER_CONNECTION,
                 "Choosing initial server for player " + username + ": " +

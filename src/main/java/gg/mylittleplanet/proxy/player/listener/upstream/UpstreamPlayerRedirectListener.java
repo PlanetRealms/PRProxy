@@ -8,6 +8,8 @@ import gg.mylittleplanet.protocol.event.player.connection.UpstreamPlayerRedirect
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.proxy.core.ProtocolEventBusType;
 import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
+import gg.mylittleplanet.proxy.player.MLPProxyPlayer;
+import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
 import gg.mylittleplanet.proxy.server.BackendServerManager;
 import org.jetbrains.annotations.NotNull;
 
@@ -19,6 +21,7 @@ import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 public class UpstreamPlayerRedirectListener implements ProtocolEventSubscriber<UpstreamPlayerRedirectRequestEvent> {
     private final ProxyServer proxy = INSTANCE.getProxy();
     private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
+    private final MLPProxyPlayerManager playerManager = INSTANCE.getProxyPlayerManager();
 
     @Override
     public void onEventInternal(@NotNull UpstreamPlayerRedirectRequestEvent event) {
@@ -26,9 +29,10 @@ public class UpstreamPlayerRedirectListener implements ProtocolEventSubscriber<U
         final ProtocolServerType serverType = event.getServerRedirectType();
         final String instance = event.getOriginServerId();
         final ProtocolEventBus eventBus = INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK);
+        final MLPProxyPlayer proxyPlayer = this.playerManager.getFromCache(playerId);
 
         this.proxy.getPlayer(playerId).ifPresent(player ->
-                this.backendServerManager.findBestServer(player, serverType).ifPresentOrElse(server -> {
+                this.backendServerManager.findBestServer(proxyPlayer, serverType).ifPresentOrElse(server -> {
                             if (event.isSendToServer())
                                 player.createConnectionRequest(server).fireAndForget();
 
