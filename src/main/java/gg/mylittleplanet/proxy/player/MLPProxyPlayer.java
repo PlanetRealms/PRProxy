@@ -34,9 +34,10 @@ public class MLPProxyPlayer {
      * @return Whether we should teleport this player to lobby on join
      */
     public boolean isTeleportToLobby() {
-        if (this.lastServerType == null) return true;
-        if (this.lastServerType != ProtocolServerType.PLANETS) return false;
-        if (this.planetId == null) return true;
+        if (this.lastServerType == null
+                || this.lastServerType != ProxyServerType.PLANETS
+                || this.planetId == null)
+            return true;
 
         return !this.planetId.equals(this.lastPlanetId);
     }
@@ -46,5 +47,15 @@ public class MLPProxyPlayer {
         if (this == obj) return true;
         if (!(obj instanceof MLPProxyPlayer that)) return false;
         return playerId.equals(that.playerId);
+    }
+
+    @Override
+    public String toString() {
+        return "MLPProxyPlayer{" +
+                "playerId=" + playerId +
+                ", lastServerType=" + lastServerType +
+                ", lastPlanetId=" + lastPlanetId +
+                ", planetId=" + planetId +
+                '}';
     }
 }

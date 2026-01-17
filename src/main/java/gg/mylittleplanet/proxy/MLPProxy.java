@@ -92,10 +92,6 @@ public class MLPProxy {
         this.serverId = MLPProtocol.PROXY_SEVER_ID;
         DEBUG_LOGGER = DebugLoggerFactory.create(logger, "MLP", DebugLevel.INFO);
 
-        DEBUG_LOGGER.setSourceLevel(DebugSourceImpl.PLAYER_CONNECTION, DebugLevel.TRACE);
-        DEBUG_LOGGER.setSourceLevel(DebugSourceImpl.PROTOCOL_EVENT_BUS, DebugLevel.TRACE);
-        DEBUG_LOGGER.setSourceLevel(DebugSourceImpl.PLANET_EVENTS, DebugLevel.TRACE);
-
         INSTANCE = this;
         COMMONS = MLPCommons.init(new MLPCommons(Runnable::run));
         PROTOCOL = MLPProtocol.init(new MLPProtocol(

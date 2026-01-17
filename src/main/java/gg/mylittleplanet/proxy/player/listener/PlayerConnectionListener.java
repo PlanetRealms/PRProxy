@@ -67,7 +67,10 @@ public class PlayerConnectionListener {
         final RegisteredServer previousServer = event.getPreviousServer();
         final ProtocolEventBus bus = INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK);
 
-        String targetServer = event.getOriginalServer().getServerInfo().getName();
+        final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
+
+        final String originalServer = event.getOriginalServer().getServerInfo().getName();
+        String targetServer = originalServer;
         DEBUG_LOGGER.info(
                 DebugSourceImpl.PLAYER_CONNECTION,
                 "Player " + username + " is connecting to server " + targetServer +
@@ -79,7 +82,7 @@ public class PlayerConnectionListener {
                 // Redirect the player to the same server type. If they were in the nether, redirect them to another nether.
                 // The redirected player manager can also return a LOBBY fallback in case there's no server available.
                 // In case both the previous server type and lobby are unavailable, this will result in a denied response, kicking the player.
-                final Optional<RegisteredServer> server = this.backendServerManager.findBestServer(player, serverType);
+                final Optional<RegisteredServer> server = this.backendServerManager.findBestServer(proxyPlayer, serverType);
                 DEBUG_LOGGER.info(
                         DebugSourceImpl.PLAYER_CONNECTION,
                         "Redirecting player " + username + " to server " +
@@ -100,9 +103,13 @@ public class PlayerConnectionListener {
             }
         }
 
+        DEBUG_LOGGER.debug(
+                DebugSource.SERVER_CONNECTION,
+                "Connecting player " + username + " to server " + targetServer + " (original server: " + originalServer + ")"
+        );
+
         if (targetServer == null) return;
 
-        final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
         proxyPlayer.setLastServerType(this.backendServerManager.get(targetServer).serverType());
 
         final String previousServerName = previousServer == null ?
@@ -146,7 +153,7 @@ public class PlayerConnectionListener {
             );
         }
 
-        final Optional<RegisteredServer> server = this.backendServerManager.findBestServer(player, lastServerType);
+        final Optional<RegisteredServer> server = this.proxyServerManager.findBestServer(proxyPlayer, lastServerType);
         DEBUG_LOGGER.info(
                 DebugSourceImpl.PLAYER_CONNECTION,
                 "Choosing initial server for player " + username + ": " +

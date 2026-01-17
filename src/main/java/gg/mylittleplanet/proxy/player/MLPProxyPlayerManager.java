@@ -2,6 +2,7 @@ package gg.mylittleplanet.proxy.player;
 
 import com.google.common.cache.CacheBuilder;
 import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import gg.mylittleplanet.commons.mongo.MongoDataMapManager;
 import gg.mylittleplanet.morphia.Datastore;
@@ -23,7 +24,6 @@ import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
  */
 public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPlayer> {
     private final Map<UUID, CompletableFuture<UpstreamPlayerDisconnectHandledEvent>> waitingForDisconnect = new HashMap<>();
-
 
     public MLPProxyPlayerManager(@NotNull Datastore datastore) {
         super(
@@ -57,16 +57,21 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
         if (this.getFromCache(player) == null) return;
 
         final UUID playerId = player.getUniqueId();
+        INSTANCE.getRedirectedPlayerManager().remove(playerId);
         final var currentServerOpt = player.getCurrentServer();
         // FIXME not sure if this is correct and should be there?
         if (currentServerOpt.isEmpty()) {
             this.removeFromCache(playerId);
             return;
         }
-        final String serverName = player.getCurrentServer().get().getServerInfo().getName();
 
         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamPlayerDisconnectEvent(playerId, player.getUsername()));
 
+        final Optional<ServerConnection> currentServer = player.getCurrentServer();
+		// FIXME add a print??
+        if (currentServer.isEmpty()) return; // no server found, probably crashed or closed
+
+        final String serverName = currentServer.get().getServerInfo().getName();
         final CompletableFuture<UpstreamPlayerDisconnectHandledEvent> completableFuture = new CompletableFuture<>();
         completableFuture.thenAccept(event -> {
             final UUID lastPlanetId = event.getLastPlanetId();
@@ -114,6 +119,8 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
         System.out.println("Unloading player " + playerId);
 
         final ProtocolServerType serverType = INSTANCE.getBackendServerManager().get(serverName).serverType();
+
+        System.out.println(mlpPlayer);
 
         mlpPlayer.setLastServerType(serverType);
         mlpPlayer.setLastPlanetId(lastPlanetId);
