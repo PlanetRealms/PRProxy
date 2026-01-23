@@ -60,6 +60,7 @@ public class MLPProxy {
     public static MLPProxy INSTANCE;
     public static MLPProtocol PROTOCOL;
     public static MLPCommons COMMONS;
+    // FIXMe need cmd to change the debug levels like with backend
     public static DebugLogger DEBUG_LOGGER;
 
     private final String serverId;
