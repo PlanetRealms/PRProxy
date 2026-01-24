@@ -58,6 +58,8 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
 
         final UUID playerId = player.getUniqueId();
         INSTANCE.getRedirectedPlayerManager().remove(playerId);
+
+
         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamPlayerDisconnectEvent(playerId, player.getUsername()));
 
         final Optional<ServerConnection> currentServer = player.getCurrentServer();
