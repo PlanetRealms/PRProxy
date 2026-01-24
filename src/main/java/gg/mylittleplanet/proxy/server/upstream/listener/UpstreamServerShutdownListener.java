@@ -32,8 +32,8 @@ public class UpstreamServerShutdownListener implements ProtocolEventSubscriber<U
     }
 
     private ProtocolServerType getNextServerType(ProtocolServerType serverType) {
-        return this.backendServerManager.getFilteredServers(serverType).isEmpty() ?
-                ProtocolServerType.LOBBY :
-                serverType;
+        return this.backendServerManager.getFilteredServers(serverType).isEmpty()
+                ? ProtocolServerType.LOBBY
+                : serverType;
     }
 }
