@@ -32,6 +32,7 @@ import gg.mylittleplanet.protocol.MLPProtocolPlatform;
 import gg.mylittleplanet.protocol.annotation.reflection.MLPAnnotationsReflection;
 import gg.mylittleplanet.protocol.event.ProtocolEvent;
 import gg.mylittleplanet.protocol.event.ProtocolEventBus;
+import gg.mylittleplanet.protocol.event.ProtocolRPCManager;
 import gg.mylittleplanet.protocol.event.server.DownstreamServerInfoRequestEvent;
 import gg.mylittleplanet.protocol.gson.GsonFactory;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
@@ -87,6 +88,7 @@ public class MLPProxy implements MLPProtocolPlatform {
     private RabbitManager rabbitManager;
     private EventBus<ProtocolEvent> localEventBus;
     private RabbitListener<ProtocolEvent> rabbitListener;
+    private ProtocolRPCManager rpcManager;
     private CodecRegistry codecRegistry;
     private Datastore mongoDatastore;
     private MLPProxyPlayerManager proxyPlayerManager;
@@ -185,6 +187,15 @@ public class MLPProxy implements MLPProtocolPlatform {
 
         for (ProtocolEventBusType busType : ProtocolEventBusType.values())
             this.registerEventBus(busType);
+
+        final String exchange = rabbitConfig.node("events-exchange").node("RPC").getString();
+        System.out.println(exchange);
+        this.rpcManager = new ProtocolRPCManager(rabbitManager, exchange, gson, this.localEventBus, serverId);
+        try {
+            this.rpcManager.startListening();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
 
         this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
     }

@@ -10,11 +10,12 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.scheduler.Scheduler;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
-import gg.mylittleplanet.protocol.event.ProtocolEventBus;
-import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerPreConnectEvent;
+import gg.mylittleplanet.protocol.event.planet.DownstreamPlanetRequestLoadEvent;
+import gg.mylittleplanet.protocol.event.planet.UpstreamPlanetLoadEvent;
+import gg.mylittleplanet.protocol.event.player.connection.*;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
-import gg.mylittleplanet.proxy.ProtocolEventBusType;
-import gg.mylittleplanet.protocol.annotation.MLPListener;
+import gg.mylittleplanet.proxy.core.annotations.MLPListener;
+import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayer;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
 import gg.mylittleplanet.proxy.redirect.RedirectedPlayerManager;
@@ -22,6 +23,7 @@ import gg.mylittleplanet.proxy.server.BackendServerManager;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static gg.mylittleplanet.proxy.MLPProxy.DEBUG_LOGGER;
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
@@ -31,6 +33,7 @@ public class PlayerConnectionListener {
     private final RedirectedPlayerManager redirectedPlayerManager = INSTANCE.getRedirectedPlayerManager();
     private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
     private final MLPProxyPlayerManager proxyPlayerManager = INSTANCE.getProxyPlayerManager();
+    private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();
     private final Scheduler scheduler = INSTANCE.getProxy().getScheduler();
 
     @Subscribe
@@ -58,14 +61,13 @@ public class PlayerConnectionListener {
     }
 
     @Subscribe
-    public void onServerConnect(ServerPreConnectEvent event) {
+    public void onServerConnect(ServerPreConnectEvent event, Continuation continuation) {
         DEBUG_LOGGER.info(DebugSourceImpl.PLAYER_CONNECTION, "Handling server connect event for " + event.getPlayer().getUsername());
         final Player player = event.getPlayer();
         final UUID playerId = player.getUniqueId();
         final String username = player.getUsername();
 
         final RegisteredServer previousServer = event.getPreviousServer();
-        final ProtocolEventBus bus = INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK);
 
         final MLPProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
 
@@ -76,6 +78,7 @@ public class PlayerConnectionListener {
                 "Player " + username + " is connecting to server " + targetServer +
                         (previousServer != null ? " from " + previousServer.getServerInfo().getName() : " with no previous server")
         );
+
         if (previousServer != null) {
             if (this.redirectedPlayerManager.has(playerId)) {
                 final ProtocolServerType serverType = this.redirectedPlayerManager.get(playerId);
@@ -112,18 +115,73 @@ public class PlayerConnectionListener {
 
         proxyPlayer.setLastServerType(this.backendServerManager.get(targetServer).serverType());
 
-        final String previousServerName = previousServer == null ?
-                null :
-                previousServer.getServerInfo().getName();
-
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.PLAYER_CONNECTION,
-                "Posting DownstreamPlayerPreConnectEvent for player " + username +
-                        " connecting from " + (previousServerName != null ? previousServerName : "none") +
-                        " to " + targetServer
-        );
-        bus.post(new DownstreamPlayerPreConnectEvent(playerId, username, previousServerName, targetServer));
+        final boolean initialJoin = previousServer == null;
+        final String finalServer = targetServer;
+        // This handles a strict sequence.
+        // 1. Release Player from Previous Server (skipped if no previous server is found)
+        // 2. Load Player Data
+        // 3. Load Planet Data
+        // 4. Continue Login
+        // This guarantees all data is loaded.
+        this.handleSourceRelease(player)
+                .thenCompose(ignored ->
+                        INSTANCE.getRpcManager().call(new DownstreamPlayerLoadRequestEvent(playerId, initialJoin), finalServer, UpstreamPlayerLoadedEvent.class)
+                )
+                .thenCompose(ignored ->
+                        this.handlePlanetLogic(proxyPlayer)
+                )
+                .thenAccept(ignored ->
+                        continuation.resume()
+                )
+                .exceptionally(ex -> {
+                    DEBUG_LOGGER.error(DebugSourceImpl.PLAYER_CONNECTION, "Handover failed", ex);
+                    continuation.resumeWithException(ex);
+                    return null;
+                });
     }
+
+    private CompletableFuture<Void> handleSourceRelease(Player player) {
+        return player.getCurrentServer()
+                .map(server -> {
+                    // Tell the OLD server to save the player
+                    return INSTANCE.getRpcManager().call(
+                                    new DownstreamPlayerUnloadRequestEvent(player.getUniqueId(), false),
+                                    server.getServerInfo().getName(),
+                                    UpstreamPlayerUnloadedEvent.class
+                            )
+                            .thenApply(v -> (Void) null);
+                })
+                .orElse(CompletableFuture.completedFuture(null)); // Initial join path
+    }
+
+    private CompletableFuture<Void> handlePlanetLogic(MLPProxyPlayer proxyPlayer) {
+        final UUID planetId = proxyPlayer.getPlanetId();
+        System.out.println(planetId);
+
+        // If no planet is needed, complete immediately
+        if (planetId == null)
+            return CompletableFuture.completedFuture(null);
+
+        String serverId = this.proxyPlanetManager.getServerByPlanetId(planetId);
+        if (serverId == null) {
+            final Optional<RegisteredServer> bestServer = this.backendServerManager.findBestServer(proxyPlayer, ProtocolServerType.PLANETS);
+            if (bestServer.isPresent())
+                serverId = bestServer.get().getServerInfo().getName();
+        }
+
+        if (serverId == null)
+            throw new IllegalStateException("No planet server available");
+
+        System.out.println("Calling planet load to " + serverId);
+        return INSTANCE.getRpcManager()
+                .call(
+                        new DownstreamPlanetRequestLoadEvent(planetId, proxyPlayer.getPlayerId()),
+                        serverId,
+                        UpstreamPlanetLoadEvent.class
+                )
+                .thenApply(res -> (Void) null);
+    }
+
 
     @Subscribe
     public void onChooseInitial(PlayerChooseInitialServerEvent event) {

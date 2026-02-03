@@ -3,27 +3,27 @@ package gg.mylittleplanet.proxy.player;
 import com.google.common.cache.CacheBuilder;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ServerConnection;
-import com.velocitypowered.api.scheduler.ScheduledTask;
 import gg.mylittleplanet.commons.mongo.MongoDataMapManager;
 import gg.mylittleplanet.morphia.Datastore;
+import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerDisconnectEvent;
-import gg.mylittleplanet.protocol.event.player.connection.UpstreamPlayerDisconnectHandledEvent;
+import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerUnloadRequestEvent;
+import gg.mylittleplanet.protocol.event.player.connection.UpstreamPlayerUnloadedEvent;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.proxy.ProtocolEventBusType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
+import static gg.mylittleplanet.proxy.MLPProxy.DEBUG_LOGGER;
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 /**
  * MongoDB-backed manager for MLPProxyPlayer entities using Morphia.
  */
 public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPlayer> {
-    private final Map<UUID, CompletableFuture<UpstreamPlayerDisconnectHandledEvent>> waitingForDisconnect = new HashMap<>();
 
     public MLPProxyPlayerManager(@NotNull Datastore datastore) {
         super(
@@ -58,40 +58,31 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
 
         final UUID playerId = player.getUniqueId();
         INSTANCE.getRedirectedPlayerManager().remove(playerId);
-        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamPlayerDisconnectEvent(playerId, player.getUsername()));
-
         final Optional<ServerConnection> currentServer = player.getCurrentServer();
-		// FIXME add a print?? and maybe remove from cache here as well??
-        if (currentServer.isEmpty()) return; // no server found, probably crashed or closed
+        // FIXME add a print?? and maybe remove from cache here as well??
+        if (currentServer.isEmpty()) {
+            this.unloadPlayer(playerId, null, null);
+            return; // no server found, probably crashed or closed
+        }
 
         final String serverName = currentServer.get().getServerInfo().getName();
-        final CompletableFuture<UpstreamPlayerDisconnectHandledEvent> completableFuture = new CompletableFuture<>();
-        completableFuture.thenAccept(event -> {
-            final UUID lastPlanetId = event.getLastPlanetId();
+        INSTANCE.getRpcManager()
+                .call(
+                        new DownstreamPlayerUnloadRequestEvent(playerId, false),
+                        currentServer.get().getServerInfo().getName(),
+                        UpstreamPlayerUnloadedEvent.class
+                )
+                        .thenAccept(response -> {
+                            this.unloadPlayer(playerId, serverName, response.getLastPlanetId());
+                        })
+                .exceptionally(ex -> {
+                    DEBUG_LOGGER.error(
+                            DebugSourceImpl.PROTOCOL_EVENTS,
+                            "An error occurred while unloading player: " + ex);
+                    return null;
+                });
 
-            this.unloadPlayer(playerId, serverName, lastPlanetId);
-        });
-
-        this.waitingForDisconnect.put(player.getUniqueId(), completableFuture);
-
-        final ScheduledTask scheduledTask = INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, () -> {
-                    if (completableFuture.isDone()) return;
-
-                    this.unloadPlayer(playerId, serverName, null);
-                })
-                .delay(5000L, TimeUnit.MILLISECONDS)
-                .schedule();
-
-        completableFuture.whenComplete((event, throwable) -> scheduledTask.cancel());
-    }
-
-    public void handleDisconnectEvent(@NotNull UpstreamPlayerDisconnectHandledEvent event) {
-        final UUID playerId = event.getPlayerId();
-        final CompletableFuture<UpstreamPlayerDisconnectHandledEvent> completableFuture = this.waitingForDisconnect.remove(playerId);
-
-        if (completableFuture == null) return;
-
-        completableFuture.complete(event);
+        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamPlayerDisconnectEvent(playerId, player.getUsername()));
     }
 
     public void setPlayerPlanetId(@NotNull UUID playerId, @Nullable UUID planetId) {
@@ -106,17 +97,19 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
      * @param playerId Player ID to unload
      * @param serverName Server name that they disconnected from
      */
-    public void unloadPlayer(@NotNull UUID playerId, @NotNull String serverName, @Nullable UUID lastPlanetId) {
+    public void unloadPlayer(@NotNull UUID playerId, @Nullable String serverName, @Nullable UUID lastPlanetId) {
         final MLPProxyPlayer mlpPlayer = this.getFromCache(playerId);
 
         System.out.println("Unloading player " + playerId);
 
-        final ProtocolServerType serverType = INSTANCE.getBackendServerManager().get(serverName).serverType();
+        if (serverName != null) {
+            final ProtocolServerType serverType = INSTANCE.getBackendServerManager().get(serverName).serverType();
 
-        System.out.println(mlpPlayer);
+            System.out.println(mlpPlayer);
 
-        mlpPlayer.setLastServerType(serverType);
-        mlpPlayer.setLastPlanetId(lastPlanetId);
+            mlpPlayer.setLastServerType(serverType);
+            mlpPlayer.setLastPlanetId(lastPlanetId);
+        }
 
         this.removeFromCache(playerId);
         this.saveValue(mlpPlayer);
