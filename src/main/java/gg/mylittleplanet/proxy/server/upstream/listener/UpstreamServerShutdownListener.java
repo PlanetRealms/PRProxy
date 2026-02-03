@@ -5,7 +5,6 @@ import gg.mylittleplanet.protocol.event.server.UpstreamServerShutdownEvent;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.protocol.annotation.MLPRemoteListener;
 import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
-import gg.mylittleplanet.proxy.redirect.RedirectedPlayerManager;
 import gg.mylittleplanet.proxy.server.BackendServerManager;
 import org.jetbrains.annotations.NotNull;
 
@@ -17,7 +16,6 @@ import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 public class UpstreamServerShutdownListener implements ProtocolEventSubscriber<UpstreamServerShutdownEvent> {
     private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
     private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();
-    private final RedirectedPlayerManager redirectedPlayerManager = INSTANCE.getRedirectedPlayerManager();
 
     @Override
     public void onEventInternal(@NotNull UpstreamServerShutdownEvent event) {
@@ -27,8 +25,9 @@ public class UpstreamServerShutdownListener implements ProtocolEventSubscriber<U
 
         this.proxyPlanetManager.remove(serverId);
 
-        for (UUID playerId : event.getPlayers())
-            this.redirectedPlayerManager.add(playerId, newServerType);
+        // TODO reimplement
+//        for (UUID playerId : event.getPlayers())
+//            this.redirectedPlayerManager.add(playerId, newServerType);
     }
 
     private ProtocolServerType getNextServerType(ProtocolServerType serverType) {

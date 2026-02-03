@@ -42,7 +42,6 @@ import gg.mylittleplanet.proxy.config.ConfigPropertyClass;
 import gg.mylittleplanet.proxy.logger.DebugLoggerFactory;
 import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
-import gg.mylittleplanet.proxy.redirect.RedirectedPlayerManager;
 import gg.mylittleplanet.proxy.server.BackendServerManager;
 import gg.mylittleplanet.proxy.server.BackendServerPingManager;
 import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
@@ -76,7 +75,6 @@ public class MLPProxy implements MLPProtocolPlatform {
     private final TwoFactorAuthManager twoFactorAuthManager = new TwoFactorAuthManager();
     private final ProxyPlanetManager proxyPlanetManager = new ProxyPlanetManager();
     private final BackendServerManager backendServerManager = new BackendServerManager();
-    private final RedirectedPlayerManager redirectedPlayerManager = new RedirectedPlayerManager();
     private final BackendServerPingManager backendServerPingManager = new BackendServerPingManager();
     // private final Logger logger;
     private final GsonFactory gsonFactory = new GsonFactory();
