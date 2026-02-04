@@ -35,6 +35,8 @@ import gg.mylittleplanet.protocol.event.ProtocolEventBus;
 import gg.mylittleplanet.protocol.event.server.DownstreamServerInfoRequestEvent;
 import gg.mylittleplanet.protocol.gson.GsonFactory;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
+import gg.mylittleplanet.proxy.MLPConfig.MongoDB;
+import gg.mylittleplanet.proxy.MLPConfig.RabbitMQ;
 import gg.mylittleplanet.proxy.config.ConfigManager;
 import gg.mylittleplanet.proxy.config.ConfigPropertyClass;
 import gg.mylittleplanet.proxy.logger.DebugLoggerFactory;
@@ -49,7 +51,6 @@ import net.kyori.adventure.text.Component;
 import org.bson.codecs.configuration.CodecRegistry;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
-import org.spongepowered.configurate.ConfigurationNode;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -83,7 +84,6 @@ public class MLPProxy implements MLPProtocolPlatform {
     private FileLoader fileLoader;
     private ConfigManager configManager;
     private Map<Class<? extends ConfigPropertyClass>, ConfigPropertyClass> registeredConfigs;
-    private ConfigurationNode config;
     private final Set<ExecutableCommand<?, ?>> commands = new HashSet<>();
     private final Set<Object> listeners = new HashSet<>();
     private RabbitManager rabbitManager;
@@ -118,7 +118,6 @@ public class MLPProxy implements MLPProtocolPlatform {
 
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
         this.configManager = new ConfigManager(fileLoader);
-        this.config = configManager.getConfig(dataDir.resolve("config.yml").toFile());
         this.registeredConfigs = MLPAnnotationsReflection.registerConfigs(this.getClass().getClassLoader(), ConfigPropertyClass.class, this.getClass().getPackageName());
 
         this.initializeMongoDatastore();
@@ -141,15 +140,14 @@ public class MLPProxy implements MLPProtocolPlatform {
     private void initializeMongoDatastore() {
         this.codecRegistry = MongoHandler.getCodecRegistry(codecs -> codecs);
 
-        final ConfigurationNode mongoConfig = config.node("mongodb");
         this.mongoDatastore = MongoHandler.initMongoDBAndMorphia(
-                mongoConfig.node("uri").getString(),
-                mongoConfig.node("host").getString(),
-                mongoConfig.node("port").getInt(),
-                mongoConfig.node("username").getString(),
-                mongoConfig.node("password").getString(),
-                mongoConfig.node("auth").getString(),
-                mongoConfig.node("database").getString(),
+                MongoDB.URI.get(),
+                MongoDB.HOST.get(),
+                MongoDB.PORT.get(),
+                MongoDB.USERNAME.get(),
+                MongoDB.PASSWORD.get(),
+                MongoDB.AUTH.get(),
+                MongoDB.DATABASE.get(),
                 codecRegistry
         );
 
@@ -157,12 +155,11 @@ public class MLPProxy implements MLPProtocolPlatform {
     }
 
     private void initializeMessageQueue() {
-        final ConfigurationNode rabbitConfig = config.node("rabbitmq");
         this.rabbitManager = new RabbitManager(
-                rabbitConfig.node("username").getString(),
-                rabbitConfig.node("password").getString(),
-                rabbitConfig.node("host").getString(),
-                rabbitConfig.node("port").getInt(),
+                RabbitMQ.USERNAME.get(),
+                RabbitMQ.PASSWORD.get(),
+                RabbitMQ.HOST.get(),
+                RabbitMQ.PORT.get(),
                 () -> proxy.shutdown(Component.text("Lost connection to message broker"))
         );
 
@@ -190,13 +187,13 @@ public class MLPProxy implements MLPProtocolPlatform {
         MLPAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
 
         for (ProtocolEventBusType busType : ProtocolEventBusType.values())
-            this.registerEventBus(busType, rabbitConfig);
+            this.registerEventBus(busType);
 
         this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
     }
 
-    private void registerEventBus(ProtocolEventBusType busType, ConfigurationNode rabbitConfig) {
-        final String exchange = rabbitConfig.node("events-exchange").node(busType.name()).getString();
+    private void registerEventBus(ProtocolEventBusType busType) {
+        final String exchange = RabbitMQ.EVENTS_EXCHANGE.get().get(busType);
         if (exchange == null)
             throw new IllegalStateException("RabbitMQ exchange for " + busType.name() + " is not configured.");
 
@@ -228,7 +225,7 @@ public class MLPProxy implements MLPProtocolPlatform {
     }
 
     @Override
-    public <E extends ProtocolEvent> void registerRemoteListener(@NotNull Class<?> eventType, @NotNull EventSubscriber<?> subscriber) {
-        this.localEventRegistry.subscribe((Class<E>) eventType, (EventSubscriber<E>) subscriber);
+    public <E extends ProtocolEvent> void registerRemoteListener(@NotNull Class<E> eventType, @NotNull EventSubscriber<E> subscriber) {
+        this.localEventRegistry.subscribe(eventType, subscriber);
     }
 }

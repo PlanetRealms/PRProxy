@@ -22,11 +22,10 @@ public class ConfigProperty<T> {
 
     private final @NotNull Function<@NotNull CommentedConfigurationNode, T> valueSupplier;
     private final @NotNull String[] path;
-    private final @NotNull Class<T> type;
     private T value;
 
     public ConfigProperty(@NotNull Class<T> type, @NotNull String... path) {
-        this(type, path, root -> {
+        this(path, root -> {
             try {
                 return root.node((Object[]) path).get(type);
             } catch (SerializationException e) {
@@ -35,9 +34,8 @@ public class ConfigProperty<T> {
         });
     }
 
-    public ConfigProperty(@NotNull Class<T> type, @NotNull String[] path, 
+    public ConfigProperty(@NotNull String[] path,
                           @NotNull Function<@NotNull CommentedConfigurationNode, T> valueSupplier) {
-        this.type = type;
         this.valueSupplier = valueSupplier;
         this.path = path;
     }
@@ -81,14 +79,14 @@ public class ConfigProperty<T> {
                 try {
                     Object defaultValue = defaultNode.raw();
                     node.set(defaultValue);
-                    propertyClass.getLogger().warn("Auto-populated missing config value: {} with default value: {}", 
+                    propertyClass.getLogger().warn("Auto-populated missing config value: {} with default value: {}",
                             String.join(".", path), defaultValue);
                     propertyClass.save();
                 } catch (SerializationException e) {
                     throw new RuntimeException("Failed to set default value for path: " + String.join(".", path), e);
                 }
             } else {
-                propertyClass.getLogger().error("No default value found for missing config path: {}", 
+                propertyClass.getLogger().error("No default value found for missing config path: {}",
                         String.join(".", path));
             }
         }

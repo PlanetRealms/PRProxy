@@ -5,9 +5,9 @@ import gg.mylittleplanet.commons.data.DataMapManager;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.event.server.DownstreamServerPingEvent;
 import gg.mylittleplanet.protocol.event.server.UpstreamServerPingResponseEvent;
+import gg.mylittleplanet.proxy.MLPConfig.KeepAlive;
 import gg.mylittleplanet.proxy.ProtocolEventBusType;
 import org.jetbrains.annotations.NotNull;
-import org.spongepowered.configurate.ConfigurationNode;
 
 import java.util.Map;
 import java.util.concurrent.*;
@@ -35,7 +35,7 @@ public class BackendServerPingManager extends DataMapManager<String, Completable
 
     public void startTask() {
         INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, this::sendPing)
-                .repeat(INSTANCE.getConfig().node("keep-alive").node("interval").getLong(), TimeUnit.MILLISECONDS)
+                .repeat(KeepAlive.INTERVAL.get(), TimeUnit.MILLISECONDS)
                 .schedule();
     }
 
@@ -76,8 +76,7 @@ public class BackendServerPingManager extends DataMapManager<String, Completable
                 this.getValues().toArray(new CompletableFuture[0])
         );
 
-        final ConfigurationNode node = INSTANCE.getConfig().node("keep-alive");
-        final long timeoutMillis = node.node("timeout").getLong();
+        final int timeoutMillis = KeepAlive.TIMEOUT.get();
 
         final ScheduledTask scheduledTask = INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, () -> {
                     for (CompletableFuture<Boolean> future : this.getValues()) {

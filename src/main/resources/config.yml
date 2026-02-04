@@ -10,6 +10,7 @@ rabbitmq:
 join-rate:
   time-window: 60000
   high-activity-threshold: 1.75
+  # FIXME what is this good for? Explain it to me. And if we still need it, we can take it from the backend server.properties, not here.
   max-players: 100
 
 mongodb:
