@@ -9,7 +9,7 @@ import gg.mylittleplanet.morphia.Datastore;
 import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerDisconnectEvent;
 import gg.mylittleplanet.protocol.event.player.connection.UpstreamPlayerDisconnectHandledEvent;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
-import gg.mylittleplanet.proxy.core.ProtocolEventBusType;
+import gg.mylittleplanet.proxy.ProtocolEventBusType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

@@ -23,7 +23,6 @@ dependencies {
     annotationProcessor("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
 
     implementation("gg.mylittleplanet:MLPProtocol:0.1-SNAPSHOT:all")
-    implementation("org.reflections:reflections:0.10.2")
     implementation("dev.jorel:commandapi-velocity-shade:11.1.0")
 }
 
@@ -54,10 +53,6 @@ project.idea.project.settings.taskTriggers.afterSync(generateTemplates)
 project.eclipse.synchronizationTasks(generateTemplates)
 
 tasks {
-    shadowJar {
-        relocate("org.reflections", "gg.mylittleplanet.reflections")
-    }
-
     assemble {
         dependsOn(shadowJar)
     }

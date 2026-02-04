@@ -5,7 +5,7 @@ import gg.mylittleplanet.commons.data.DataMapManager;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.event.server.DownstreamServerPingEvent;
 import gg.mylittleplanet.protocol.event.server.UpstreamServerPingResponseEvent;
-import gg.mylittleplanet.proxy.core.ProtocolEventBusType;
+import gg.mylittleplanet.proxy.ProtocolEventBusType;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.configurate.ConfigurationNode;
 

@@ -4,13 +4,13 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import gg.mylittleplanet.commons.utils.ColorUtils;
 import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.player.UpstreamPlayerBroadcastEvent;
-import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
+import gg.mylittleplanet.protocol.annotation.MLPRemoteListener;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
-@MLPProxyListener(UpstreamPlayerBroadcastEvent.class)
+@MLPRemoteListener(UpstreamPlayerBroadcastEvent.class)
 public class UpstreamPlayerBroadcastListener implements ProtocolEventSubscriber<UpstreamPlayerBroadcastEvent> {
     private final ProxyServer server = INSTANCE.getProxy();
 

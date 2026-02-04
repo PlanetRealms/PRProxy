@@ -1,4 +1,4 @@
-package gg.mylittleplanet.proxy.command;
+package gg.mylittleplanet.proxy.cmd;
 
 import com.velocitypowered.api.command.CommandSource;
 import dev.jorel.commandapi.VelocityExecutable;

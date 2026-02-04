@@ -2,12 +2,12 @@ package gg.mylittleplanet.proxy.server.upstream.listener;
 
 import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.server.UpstreamServerStartupEvent;
-import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
+import gg.mylittleplanet.protocol.annotation.MLPRemoteListener;
 import org.jetbrains.annotations.NotNull;
 
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
-@MLPProxyListener(UpstreamServerStartupEvent.class)
+@MLPRemoteListener(UpstreamServerStartupEvent.class)
 public class UpstreamServerStartupListener implements ProtocolEventSubscriber<UpstreamServerStartupEvent> {
 
     @Override

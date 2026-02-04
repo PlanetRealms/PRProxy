@@ -6,8 +6,8 @@ import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerRedirectResponseEvent;
 import gg.mylittleplanet.protocol.event.player.connection.UpstreamPlayerRedirectRequestEvent;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
-import gg.mylittleplanet.proxy.core.ProtocolEventBusType;
-import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
+import gg.mylittleplanet.proxy.ProtocolEventBusType;
+import gg.mylittleplanet.protocol.annotation.MLPRemoteListener;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayer;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
 import gg.mylittleplanet.proxy.server.BackendServerManager;
@@ -17,7 +17,7 @@ import java.util.UUID;
 
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
-@MLPProxyListener(UpstreamPlayerRedirectRequestEvent.class)
+@MLPRemoteListener(UpstreamPlayerRedirectRequestEvent.class)
 public class UpstreamPlayerRedirectListener implements ProtocolEventSubscriber<UpstreamPlayerRedirectRequestEvent> {
     private final ProxyServer proxy = INSTANCE.getProxy();
     private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();

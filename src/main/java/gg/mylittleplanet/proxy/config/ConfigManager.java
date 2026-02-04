@@ -10,6 +10,7 @@ import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 import java.io.File;
 import java.io.IOException;
 
+// FIXME do we even need this anymore??
 @RequiredArgsConstructor
 public class ConfigManager {
     private final @NotNull FileLoader fileLoader;

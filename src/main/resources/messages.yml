@@ -1,1 +1,1 @@
-command-incorrect-usage: "<red>Incorrect command usage! Please use <yellow>/<correct_usage><red>."
+command-incorrect-usage: "<red>Incorrect command usage! Please use <yellow>/<usage><red>."
