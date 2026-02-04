@@ -85,6 +85,7 @@ public class MLPProxy implements MLPProtocolPlatform {
     private Map<Class<? extends ConfigPropertyClass>, ConfigPropertyClass> registeredConfigs;
     private ConfigurationNode config;
     private final Set<ExecutableCommand<?, ?>> commands = new HashSet<>();
+    private final Set<Object> listeners = new HashSet<>();
     private RabbitManager rabbitManager;
     private EventBus<ProtocolEvent> localEventBus;
     private RabbitListener<ProtocolEvent> rabbitListener;
@@ -113,12 +114,12 @@ public class MLPProxy implements MLPProtocolPlatform {
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent event) {
         CommandAPI.onEnable();
-        this.gson = gsonFactory.withAnnotations(this.getClass().getPackageName()).create();
+        this.gson = gsonFactory.withAnnotations(this.getClass().getClassLoader(), this.getClass().getPackageName()).create();
 
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
         this.configManager = new ConfigManager(fileLoader);
         this.config = configManager.getConfig(dataDir.resolve("config.yml").toFile());
-        this.registeredConfigs = MLPAnnotationsReflection.registerConfigs(ConfigPropertyClass.class, this.getClass().getPackageName());
+        this.registeredConfigs = MLPAnnotationsReflection.registerConfigs(this.getClass().getClassLoader(), ConfigPropertyClass.class, this.getClass().getPackageName());
 
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
@@ -181,7 +182,7 @@ public class MLPProxy implements MLPProtocolPlatform {
             }
         };
 
-        this.commands.addAll(MLPAnnotationsReflection.registerCommands(this.getClass().getPackageName()));
+        this.commands.addAll(MLPAnnotationsReflection.registerCommands(this.getClass().getClassLoader(), this.getClass().getPackageName()));
 
         this.localEventBus = new SimpleEventBus<>(localEventRegistry, exceptionHandler);
         this.rabbitListener = new RabbitListener<>(rabbitManager.getChannel(), gson, localEventBus, serverId);
@@ -223,6 +224,7 @@ public class MLPProxy implements MLPProtocolPlatform {
     @Override
     public void registerListener(@NotNull Object o) {
         this.proxy.getEventManager().register(this, o);
+        this.listeners.add(o);
     }
 
     @Override
