@@ -28,14 +28,15 @@ import gg.mylittleplanet.event.registry.SimpleEventRegistry;
 import gg.mylittleplanet.morphia.Datastore;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.MLPProtocol;
+import gg.mylittleplanet.protocol.MLPProtocolPlatform;
+import gg.mylittleplanet.protocol.annotation.reflection.MLPAnnotationsReflection;
 import gg.mylittleplanet.protocol.event.ProtocolEvent;
 import gg.mylittleplanet.protocol.event.ProtocolEventBus;
 import gg.mylittleplanet.protocol.event.server.DownstreamServerInfoRequestEvent;
+import gg.mylittleplanet.protocol.gson.GsonFactory;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
-import gg.mylittleplanet.proxy.annotation.reflection.MLPAnnotationsReflection;
 import gg.mylittleplanet.proxy.config.ConfigManager;
 import gg.mylittleplanet.proxy.config.ConfigPropertyClass;
-import gg.mylittleplanet.proxy.gson.GsonFactory;
 import gg.mylittleplanet.proxy.logger.DebugLoggerFactory;
 import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
@@ -59,7 +60,7 @@ import java.util.Set;
 
 @Plugin(id = "mlpproxy", name = "MLPProxy", version = BuildConstants.VERSION)
 @Getter
-public class MLPProxy {
+public class MLPProxy implements MLPProtocolPlatform {
     public static MLPProxy INSTANCE;
     public static MLPProtocol PROTOCOL;
     public static MLPCommons COMMONS;
@@ -112,12 +113,12 @@ public class MLPProxy {
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent event) {
         CommandAPI.onEnable();
-        this.gson = gsonFactory.withAnnotations().create();
+        this.gson = gsonFactory.withAnnotations(this.getClass().getPackageName()).create();
 
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
         this.configManager = new ConfigManager(fileLoader);
         this.config = configManager.getConfig(dataDir.resolve("config.yml").toFile());
-        this.registeredConfigs = MLPAnnotationsReflection.registerConfigs(this.getClass().getPackageName());
+        this.registeredConfigs = MLPAnnotationsReflection.registerConfigs(ConfigPropertyClass.class, this.getClass().getPackageName());
 
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
@@ -215,11 +216,17 @@ public class MLPProxy {
         return this.eventBusMap.get(busType);
     }
 
-    public <E extends ProtocolEvent> void registerRemoteListener(@NotNull Class<?> eventType, @NotNull EventSubscriber<?> subscriber) {
-        this.localEventRegistry.subscribe((Class<E>) eventType, (EventSubscriber<E>) subscriber);
-    }
-
     private void startTasks() {
         this.backendServerPingManager.startTask();
+    }
+
+    @Override
+    public void registerListener(@NotNull Object o) {
+        this.proxy.getEventManager().register(this, o);
+    }
+
+    @Override
+    public <E extends ProtocolEvent> void registerRemoteListener(@NotNull Class<?> eventType, @NotNull EventSubscriber<?> subscriber) {
+        this.localEventRegistry.subscribe((Class<E>) eventType, (EventSubscriber<E>) subscriber);
     }
 }

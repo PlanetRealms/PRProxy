@@ -3,7 +3,7 @@ package gg.mylittleplanet.proxy.server.upstream.listener;
 import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.server.UpstreamServerShutdownEvent;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
-import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
+import gg.mylittleplanet.protocol.annotation.MLPRemoteListener;
 import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
 import gg.mylittleplanet.proxy.redirect.RedirectedPlayerManager;
 import gg.mylittleplanet.proxy.server.BackendServerManager;
@@ -13,7 +13,7 @@ import java.util.UUID;
 
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
-@MLPProxyListener(UpstreamServerShutdownEvent.class)
+@MLPRemoteListener(UpstreamServerShutdownEvent.class)
 public class UpstreamServerShutdownListener implements ProtocolEventSubscriber<UpstreamServerShutdownEvent> {
     private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
     private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();

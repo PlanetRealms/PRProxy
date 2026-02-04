@@ -4,27 +4,25 @@ import dev.jorel.commandapi.arguments.LiteralArgument;
 import gg.mylittleplanet.commons.logger.DebugLevel;
 import gg.mylittleplanet.commons.utils.ColorUtils;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
-import gg.mylittleplanet.proxy.MLPMessages;
-import gg.mylittleplanet.proxy.annotation.MLPCommand;
+import gg.mylittleplanet.protocol.annotation.MLPCommand;
 import gg.mylittleplanet.proxy.cmd.arg.EnumArgument;
+import gg.mylittleplanet.proxy.config.ConfigPropertyClass;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 
 import static gg.mylittleplanet.proxy.MLPProxy.DEBUG_LOGGER;
+import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 @MLPCommand
-public class AdminMLPCommand extends VelocityUsageCommandTree {
+public class AdminMLPVCommand extends VelocityUsageCommandTree {
 
-    public AdminMLPCommand() {
+    public AdminMLPVCommand() {
         super("adminmlpv");
 
-        final MLPMessages mlpMessages = new MLPMessages();
 
         this.withPermission("mlp.admin.command.adminmlp")
                 .then(new LiteralArgument("reload")
                         .executes((sender, args) -> {
-                            mlpMessages.reload();
-                            sender.sendMessage(ColorUtils.color(MLPMessages.COMMAND_INCORRECT_USAGE.get()));
-
+                            INSTANCE.getRegisteredConfigs().values().forEach(ConfigPropertyClass::reload);
                             sender.sendMessage(ColorUtils.color("<green>Configuration files reloaded successfully."));
                         })
                 )

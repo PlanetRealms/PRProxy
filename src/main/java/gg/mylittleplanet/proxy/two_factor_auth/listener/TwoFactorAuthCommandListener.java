@@ -4,7 +4,7 @@ import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.command.CommandExecuteEvent;
 import com.velocitypowered.api.proxy.Player;
 import gg.mylittleplanet.proxy.MLPProxy;
-import gg.mylittleplanet.proxy.core.annotations.MLPListener;
+import gg.mylittleplanet.protocol.annotation.MLPListener;
 
 @MLPListener
 public class TwoFactorAuthCommandListener {

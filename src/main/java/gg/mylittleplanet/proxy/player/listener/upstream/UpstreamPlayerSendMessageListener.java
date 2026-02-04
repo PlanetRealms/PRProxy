@@ -5,10 +5,10 @@ import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.player.UpstreamPlayerSendMessageEvent;
 import gg.mylittleplanet.proxy.MLPProxy;
-import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
+import gg.mylittleplanet.protocol.annotation.MLPRemoteListener;
 import org.jetbrains.annotations.NotNull;
 
-@MLPProxyListener(UpstreamPlayerSendMessageEvent.class)
+@MLPRemoteListener(UpstreamPlayerSendMessageEvent.class)
 public class UpstreamPlayerSendMessageListener implements ProtocolEventSubscriber<UpstreamPlayerSendMessageEvent> {
     private final ProxyServer proxyServer = MLPProxy.INSTANCE.getProxy();
 
