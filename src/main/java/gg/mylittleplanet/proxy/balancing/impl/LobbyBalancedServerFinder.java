@@ -4,12 +4,12 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.server.ProtocolServerData;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
+import gg.mylittleplanet.proxy.MLPConfig.JoinRate;
 import gg.mylittleplanet.proxy.balancing.BalancedServerFinder;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayer;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.spongepowered.configurate.ConfigurationNode;
 
 import java.util.*;
 import java.util.stream.Stream;
@@ -23,17 +23,9 @@ public class LobbyBalancedServerFinder implements BalancedServerFinder {
     private final ProtocolServerType serverType = ProtocolServerType.valueOf(serverTypeName);
 
     private final Queue<JoinEvent> eventQueue = new LinkedList<>();
-    private final long timeWindowMillis;
-    private final double highActivityThreshold;
-    private final int maxPlayers;
 
     public LobbyBalancedServerFinder(@NotNull String serverType) {
-        final ConfigurationNode node = INSTANCE.getConfig().node("join-rate");
-
         this.serverTypeName = serverType;
-        this.timeWindowMillis = node.node("time-window").getLong();
-        this.highActivityThreshold = node.node("high-activity-threshold").getDouble();
-        this.maxPlayers = node.node("max-players").getInt();
     }
 
     @Override
@@ -56,11 +48,11 @@ public class LobbyBalancedServerFinder implements BalancedServerFinder {
                 .stream()
                 .map(serverData -> TemporaryServerInfo.create(serverData.serverId()));
 
-        final boolean highActivity = rate > this.highActivityThreshold;
+        final boolean highActivity = rate > JoinRate.HIGH_ACTIVITY_THRESHOLD.get();
         final List<TemporaryServerInfo> serverInfos;
         if (highActivity)
             serverInfos = stream
-                    .filter(serverInfo -> serverInfo.players() < this.maxPlayers)
+                    .filter(serverInfo -> serverInfo.players() < JoinRate.MAX_PLAYERS.get())
                     .sorted(Collections.reverseOrder(Comparator.comparingInt(TemporaryServerInfo::players)))
                     .toList();
         else
@@ -91,7 +83,7 @@ public class LobbyBalancedServerFinder implements BalancedServerFinder {
     }
 
     private void removeExpiredEvents() {
-        final long cutoffTime = System.currentTimeMillis() - timeWindowMillis;
+        final long cutoffTime = System.currentTimeMillis() - JoinRate.TIME_WINDOW.get();
         while (!this.eventQueue.isEmpty() && this.eventQueue.peek().timestamp() < cutoffTime)
             this.eventQueue.poll(); // Remove oldest event if it's outside the window
     }
@@ -101,7 +93,7 @@ public class LobbyBalancedServerFinder implements BalancedServerFinder {
         if (this.eventQueue.isEmpty())
             return 0.0; // No events in the window
 
-        return this.eventQueue.size() / (this.timeWindowMillis / 1000.0); // Events per second
+        return this.eventQueue.size() / (JoinRate.TIME_WINDOW.get() / 1000.0); // Events per second
     }
 
     public record JoinEvent(@NotNull UUID playerId, long timestamp) {}
