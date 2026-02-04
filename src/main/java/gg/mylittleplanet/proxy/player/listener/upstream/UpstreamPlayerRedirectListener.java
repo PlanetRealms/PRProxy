@@ -6,7 +6,7 @@ import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerRedirectResponseEvent;
 import gg.mylittleplanet.protocol.event.player.connection.UpstreamPlayerRedirectRequestEvent;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
-import gg.mylittleplanet.proxy.core.ProtocolEventBusType;
+import gg.mylittleplanet.proxy.ProtocolEventBusType;
 import gg.mylittleplanet.proxy.core.annotations.MLPProxyListener;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayer;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;

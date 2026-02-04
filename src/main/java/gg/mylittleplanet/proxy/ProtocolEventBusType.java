@@ -1,9 +1,10 @@
-package gg.mylittleplanet.proxy.core;
+package gg.mylittleplanet.proxy;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
+// FIXME do we even need this anymore??
 @Getter
 @RequiredArgsConstructor
 public enum ProtocolEventBusType {

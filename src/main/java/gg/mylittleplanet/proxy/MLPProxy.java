@@ -10,6 +10,7 @@ import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import dev.jorel.commandapi.CommandAPI;
 import dev.jorel.commandapi.CommandAPIVelocityConfig;
+import dev.jorel.commandapi.ExecutableCommand;
 import gg.mylittleplanet.commons.MLPCommons;
 import gg.mylittleplanet.commons.file.FileLoader;
 import gg.mylittleplanet.commons.logger.DebugLevel;
@@ -31,9 +32,9 @@ import gg.mylittleplanet.protocol.event.ProtocolEvent;
 import gg.mylittleplanet.protocol.event.ProtocolEventBus;
 import gg.mylittleplanet.protocol.event.server.DownstreamServerInfoRequestEvent;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
+import gg.mylittleplanet.proxy.annotation.reflection.MLPAnnotationsReflection;
 import gg.mylittleplanet.proxy.config.ConfigManager;
-import gg.mylittleplanet.proxy.core.ProtocolEventBusType;
-import gg.mylittleplanet.proxy.core.annotations.reflection.MLPAnnotationsReflection;
+import gg.mylittleplanet.proxy.config.ConfigPropertyClass;
 import gg.mylittleplanet.proxy.gson.GsonFactory;
 import gg.mylittleplanet.proxy.logger.DebugLoggerFactory;
 import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
@@ -52,7 +53,9 @@ import org.spongepowered.configurate.ConfigurationNode;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 @Plugin(id = "mlpproxy", name = "MLPProxy", version = BuildConstants.VERSION)
 @Getter
@@ -60,12 +63,12 @@ public class MLPProxy {
     public static MLPProxy INSTANCE;
     public static MLPProtocol PROTOCOL;
     public static MLPCommons COMMONS;
-    // FIXMe need cmd to change the debug levels like with backend
     public static DebugLogger DEBUG_LOGGER;
 
     private final String serverId;
     private final ProxyServer proxy;
     private final Path dataDir;
+    private final Logger logger;
     private final EventRegistry<ProtocolEvent> localEventRegistry = new SimpleEventRegistry<>(ProtocolEvent.class);
     private final Map<ProtocolEventBusType, ProtocolEventBus> eventBusMap = new EnumMap<>(ProtocolEventBusType.class);
     private final TwoFactorAuthManager twoFactorAuthManager = new TwoFactorAuthManager();
@@ -78,7 +81,9 @@ public class MLPProxy {
     private Gson gson;
     private FileLoader fileLoader;
     private ConfigManager configManager;
+    private Map<Class<? extends ConfigPropertyClass>, ConfigPropertyClass> registeredConfigs;
     private ConfigurationNode config;
+    private final Set<ExecutableCommand<?, ?>> commands = new HashSet<>();
     private RabbitManager rabbitManager;
     private EventBus<ProtocolEvent> localEventBus;
     private RabbitListener<ProtocolEvent> rabbitListener;
@@ -90,6 +95,7 @@ public class MLPProxy {
     public MLPProxy(ProxyServer proxy, @DataDirectory Path dataDir, Logger logger) {
         this.proxy = proxy;
         this.dataDir = dataDir;
+        this.logger = logger;
         this.serverId = MLPProtocol.PROXY_SEVER_ID;
         DEBUG_LOGGER = DebugLoggerFactory.create(logger, "MLPProxy", DebugLevel.INFO);
 
@@ -111,6 +117,7 @@ public class MLPProxy {
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
         this.configManager = new ConfigManager(fileLoader);
         this.config = configManager.getConfig(dataDir.resolve("config.yml").toFile());
+        this.registeredConfigs = MLPAnnotationsReflection.registerConfigs(this.getClass().getPackageName());
 
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
@@ -127,6 +134,7 @@ public class MLPProxy {
             DEBUG_LOGGER.error(DebugSourceImpl.RABBITMQ, "Failed to shutdown RabbitMQ manager", e);
         }
     }
+
 
     private void initializeMongoDatastore() {
         this.codecRegistry = MongoHandler.getCodecRegistry(codecs -> codecs);
@@ -171,6 +179,9 @@ public class MLPProxy {
                 );
             }
         };
+
+        this.commands.addAll(MLPAnnotationsReflection.registerCommands(this.getClass().getPackageName()));
+
         this.localEventBus = new SimpleEventBus<>(localEventRegistry, exceptionHandler);
         this.rabbitListener = new RabbitListener<>(rabbitManager.getChannel(), gson, localEventBus, serverId);
 

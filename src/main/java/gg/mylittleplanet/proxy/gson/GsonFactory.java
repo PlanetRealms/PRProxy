@@ -3,7 +3,7 @@ package gg.mylittleplanet.proxy.gson;
 import com.google.gson.GsonBuilder;
 import gg.mylittleplanet.commons.json.AbstractGsonFactory;
 import gg.mylittleplanet.proxy.MLPProxy;
-import gg.mylittleplanet.proxy.core.annotations.reflection.MLPAnnotationsReflection;
+import gg.mylittleplanet.proxy.annotation.reflection.MLPAnnotationsReflection;
 import org.jetbrains.annotations.NotNull;
 
 public class GsonFactory extends AbstractGsonFactory {
