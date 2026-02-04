@@ -37,7 +37,6 @@ import gg.mylittleplanet.protocol.gson.GsonFactory;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.proxy.MLPConfig.MongoDB;
 import gg.mylittleplanet.proxy.MLPConfig.RabbitMQ;
-import gg.mylittleplanet.proxy.config.ConfigManager;
 import gg.mylittleplanet.proxy.config.ConfigPropertyClass;
 import gg.mylittleplanet.proxy.logger.DebugLoggerFactory;
 import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
@@ -82,7 +81,6 @@ public class MLPProxy implements MLPProtocolPlatform {
     private final GsonFactory gsonFactory = new GsonFactory();
     private Gson gson;
     private FileLoader fileLoader;
-    private ConfigManager configManager;
     private Map<Class<? extends ConfigPropertyClass>, ConfigPropertyClass> registeredConfigs;
     private final Set<ExecutableCommand<?, ?>> commands = new HashSet<>();
     private final Set<Object> listeners = new HashSet<>();
@@ -117,7 +115,6 @@ public class MLPProxy implements MLPProtocolPlatform {
         this.gson = gsonFactory.withAnnotations(this.getClass().getClassLoader(), this.getClass().getPackageName()).create();
 
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
-        this.configManager = new ConfigManager(fileLoader);
         this.registeredConfigs = MLPAnnotationsReflection.registerConfigs(this.getClass().getClassLoader(), ConfigPropertyClass.class, this.getClass().getPackageName());
 
         this.initializeMongoDatastore();
