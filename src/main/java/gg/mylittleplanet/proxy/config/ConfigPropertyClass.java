@@ -49,15 +49,15 @@ public abstract class ConfigPropertyClass {
         this.loader = YamlConfigurationLoader.builder()
                 .path(configPath)
                 .build();
-        this.root = loadConfig();
+        this.root = this.loadConfig();
         this.registerConfigProperties();
     }
 
     private void ensureConfigExists() {
         try {
-            if (!Files.exists(dataDirectory)) {
+            if (!Files.exists(dataDirectory))
                 Files.createDirectories(dataDirectory);
-            }
+
             if (!Files.exists(configPath)) {
                 // Copy default config from resources
                 try (InputStream in = plugin.getClass().getResourceAsStream("/" + resourceFileName)) {
@@ -151,8 +151,7 @@ public abstract class ConfigPropertyClass {
             }
         }
 
-        for (Class<?> nestedClass : clazz.getDeclaredClasses()) {
+        for (Class<?> nestedClass : clazz.getDeclaredClasses())
             this.processFieldsForClass(nestedClass, instance);
-        }
     }
 }

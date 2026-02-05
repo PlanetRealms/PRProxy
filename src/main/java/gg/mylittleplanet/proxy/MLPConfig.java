@@ -35,7 +35,6 @@ public class MLPConfig extends ConfigPropertyClass {
         public static final ConfigProperty<Integer> PORT = new ConfigProperty<>(Integer.class, "rabbitmq", "port");
         public static final ConfigProperty<String> USERNAME = new ConfigProperty<>(String.class, "rabbitmq", "username");
         public static final ConfigProperty<String> PASSWORD = new ConfigProperty<>(String.class, "rabbitmq", "password");
-        // FIXME not sure if will work as intended. Test it after Ceedot is finished testing
         public static final ConfigProperty<Map<ProtocolEventBusType, String>> EVENTS_EXCHANGE = new ConfigProperty<>(
                 new String[]{"rabbitmq", "events-exchange"},
                 node -> {

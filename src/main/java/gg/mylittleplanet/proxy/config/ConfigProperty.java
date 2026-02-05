@@ -25,9 +25,9 @@ public class ConfigProperty<T> {
     private T value;
 
     public ConfigProperty(@NotNull Class<T> type, @NotNull String... path) {
-        this(path, root -> {
+        this(path, node -> {
             try {
-                return root.node((Object[]) path).get(type);
+                return node.get(type);
             } catch (SerializationException e) {
                 throw new RuntimeException("Failed to deserialize config value at path: " + String.join(".", path), e);
             }
