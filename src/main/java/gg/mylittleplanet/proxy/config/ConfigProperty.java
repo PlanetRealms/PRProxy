@@ -51,7 +51,7 @@ public class ConfigProperty<T> {
      */
     public T get() {
         if (value == null)
-            value = valueSupplier.apply(propertyClass.getRoot());
+            value = valueSupplier.apply(propertyClass.getRoot().node((Object[]) path));
         return value;
     }
 
