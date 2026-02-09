@@ -10,11 +10,12 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.scheduler.Scheduler;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
+import gg.mylittleplanet.protocol.annotation.MLPListener;
 import gg.mylittleplanet.protocol.event.planet.DownstreamPlanetRequestLoadEvent;
 import gg.mylittleplanet.protocol.event.planet.UpstreamPlanetLoadEvent;
 import gg.mylittleplanet.protocol.event.player.connection.*;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
-import gg.mylittleplanet.proxy.core.annotations.MLPListener;
+import gg.mylittleplanet.proxy.ProtocolEventBusType;
 import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayer;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
@@ -83,13 +84,30 @@ public class PlayerConnectionListener {
         // This guarantees all data is loaded.
         this.handleSourceRelease(player)
                 .thenCompose(ignored ->
-                        INSTANCE.getRpcManager().call(new DownstreamPlayerLoadRequestEvent(playerId, initialJoin), targetServer, UpstreamPlayerLoadedEvent.class)
+                        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                                .request(
+                                        new DownstreamPlayerLoadRequestEvent(playerId, initialJoin),
+                                        targetServer,
+                                        UpstreamPlayerLoadedEvent.class
+                                )
                 )
                 .thenCompose(ignored ->
                         this.handlePlanetLogic(proxyPlayer)
                 )
-                .thenAccept(ignored ->
-                        continuation.resume()
+                .thenAccept(ignored -> {
+                            if (!initialJoin) {
+                                INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                                        .post(
+                                                new DownstreamPlayerSwitchServerEvent(
+                                                        playerId,
+                                                        previousServer.getServerInfo().getName(),
+                                                        targetServer
+                                                )
+                                        );
+                            }
+
+                            continuation.resume();
+                        }
                 )
                 .exceptionally(ex -> {
                     DEBUG_LOGGER.error(DebugSourceImpl.PLAYER_CONNECTION, "Handover failed", ex);
@@ -102,7 +120,8 @@ public class PlayerConnectionListener {
         return player.getCurrentServer()
                 .map(server -> {
                     // Tell the OLD server to save the player
-                    return INSTANCE.getRpcManager().call(
+                    return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                            .request(
                                     new DownstreamPlayerUnloadRequestEvent(player.getUniqueId(), false),
                                     server.getServerInfo().getName(),
                                     UpstreamPlayerUnloadedEvent.class
@@ -131,8 +150,8 @@ public class PlayerConnectionListener {
             throw new IllegalStateException("No planet server available");
 
         System.out.println("Calling planet load to " + serverId);
-        return INSTANCE.getRpcManager()
-                .call(
+        return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                .request(
                         new DownstreamPlanetRequestLoadEvent(planetId, proxyPlayer.getPlayerId()),
                         serverId,
                         UpstreamPlanetLoadEvent.class

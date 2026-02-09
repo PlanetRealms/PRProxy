@@ -10,7 +10,7 @@ import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerDiscon
 import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerUnloadRequestEvent;
 import gg.mylittleplanet.protocol.event.player.connection.UpstreamPlayerUnloadedEvent;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
-import gg.mylittleplanet.proxy.core.ProtocolEventBusType;
+import gg.mylittleplanet.proxy.ProtocolEventBusType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -65,15 +65,13 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
         }
 
         final String serverName = currentServer.get().getServerInfo().getName();
-        INSTANCE.getRpcManager()
-                .call(
+        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                .request(
                         new DownstreamPlayerUnloadRequestEvent(playerId, false),
                         currentServer.get().getServerInfo().getName(),
                         UpstreamPlayerUnloadedEvent.class
                 )
-                        .thenAccept(response -> {
-                            this.unloadPlayer(playerId, serverName, response.getLastPlanetId());
-                        })
+                .thenAccept(response -> this.unloadPlayer(playerId, serverName, response.getLastPlanetId()))
                 .exceptionally(ex -> {
                     DEBUG_LOGGER.error(
                             DebugSourceImpl.PROTOCOL_EVENTS,
