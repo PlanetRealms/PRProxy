@@ -53,10 +53,7 @@ import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.EnumMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 @Plugin(id = "mlpproxy", name = "MLPProxy", version = BuildConstants.VERSION)
 @Getter
@@ -145,6 +142,8 @@ public class MLPProxy implements MLPProtocolPlatform {
                 MongoDB.PASSWORD.get(),
                 MongoDB.AUTH.get(),
                 MongoDB.DATABASE.get(),
+                List.of(this.getClass().getPackageName()),
+                this.getClass().getClassLoader(),
                 codecRegistry
         );
 
