@@ -142,7 +142,7 @@ public class MLPProxy implements MLPProtocolPlatform {
                 MongoDB.PASSWORD.get(),
                 MongoDB.AUTH.get(),
                 MongoDB.DATABASE.get(),
-                List.of(this.getClass().getPackageName() + ".*"),
+                List.of(this.getClass().getPackageName()),
                 this.getClass().getClassLoader(),
                 codecRegistry
         );
