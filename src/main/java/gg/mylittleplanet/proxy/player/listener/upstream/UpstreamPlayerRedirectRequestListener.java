@@ -11,7 +11,7 @@ import gg.mylittleplanet.proxy.ProtocolEventBusType;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayer;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
 import gg.mylittleplanet.proxy.server.BackendServerManager;
-import org.jspecify.annotations.NonNull;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
 
@@ -24,7 +24,7 @@ public class UpstreamPlayerRedirectRequestListener implements ProtocolEventSubsc
     private final MLPProxyPlayerManager playerManager = INSTANCE.getProxyPlayerManager();
 
     @Override
-    public void onEventInternal(@NonNull UpstreamPlayerRedirectRequestEvent event) {
+    public void onEventInternal(@NotNull UpstreamPlayerRedirectRequestEvent event) {
         final UUID playerId = event.getPlayerId();
         final ProtocolServerType serverType = event.getServerRedirectType();
         final String instance = event.getOriginServerId();

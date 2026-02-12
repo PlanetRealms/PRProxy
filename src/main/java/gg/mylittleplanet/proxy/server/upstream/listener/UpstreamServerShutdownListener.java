@@ -14,7 +14,6 @@ import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 @MLPRemoteListener(UpstreamServerShutdownEvent.class)
 public class UpstreamServerShutdownListener implements ProtocolEventSubscriber<UpstreamServerShutdownEvent> {
-    private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
     private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();
 
     @Override
