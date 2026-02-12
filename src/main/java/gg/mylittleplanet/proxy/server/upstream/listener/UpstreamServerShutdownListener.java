@@ -20,19 +20,6 @@ public class UpstreamServerShutdownListener implements ProtocolEventSubscriber<U
     @Override
     public void onEventInternal(@NotNull UpstreamServerShutdownEvent event) {
         final String serverId = event.getOriginServerId();
-        final ProtocolServerType sourceServerType = this.backendServerManager.getAndRemove(serverId).serverType();
-        final ProtocolServerType newServerType = this.getNextServerType(sourceServerType);
-
         this.proxyPlanetManager.remove(serverId);
-
-        // TODO reimplement
-//        for (UUID playerId : event.getPlayers())
-//            this.redirectedPlayerManager.add(playerId, newServerType);
-    }
-
-    private ProtocolServerType getNextServerType(ProtocolServerType serverType) {
-        return this.backendServerManager.getFilteredServers(serverType).isEmpty()
-                ? ProtocolServerType.LOBBY
-                : serverType;
     }
 }
