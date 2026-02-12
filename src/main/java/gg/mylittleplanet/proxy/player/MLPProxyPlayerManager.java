@@ -8,7 +8,6 @@ import gg.mylittleplanet.morphia.Datastore;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerDisconnectEvent;
 import gg.mylittleplanet.protocol.event.player.connection.DownstreamPlayerUnloadRequestEvent;
-import gg.mylittleplanet.protocol.event.player.connection.UpstreamPlayerUnloadedEvent;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.proxy.ProtocolEventBusType;
 import org.jetbrains.annotations.NotNull;
@@ -66,10 +65,9 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
 
         final String serverName = currentServer.get().getServerInfo().getName();
         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .request(
+                .postAndWaitForResponse(
                         new DownstreamPlayerUnloadRequestEvent(playerId, false),
-                        currentServer.get().getServerInfo().getName(),
-                        UpstreamPlayerUnloadedEvent.class
+                        currentServer.get().getServerInfo().getName()
                 )
                 .thenAccept(response -> this.unloadPlayer(playerId, serverName, response.getLastPlanetId()))
                 .exceptionally(ex -> {

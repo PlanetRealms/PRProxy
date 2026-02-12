@@ -192,7 +192,7 @@ public class MLPProxy implements MLPProtocolPlatform {
 
         try {
             final Channel channel = this.rabbitManager.createChannel();
-            final ProtocolEventBus eventBus = new ProtocolEventBus(exchange, this.gson, channel, this.serverId, this.localEventRegistry, exceptionHandler);
+            final ProtocolEventBus eventBus = new ProtocolEventBus(exchange, this.gson, channel, this.serverId, this.localEventBus, this.localEventRegistry);
 
             final String queueName = this.serverId + "." + busType.getQueueNameSuffix();
             this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange, RabbitEventBus.BROADCAST_KEY, serverId);

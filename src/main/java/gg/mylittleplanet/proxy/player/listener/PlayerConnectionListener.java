@@ -12,7 +12,6 @@ import com.velocitypowered.api.scheduler.Scheduler;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.annotation.MLPListener;
 import gg.mylittleplanet.protocol.event.planet.DownstreamPlanetRequestLoadEvent;
-import gg.mylittleplanet.protocol.event.planet.UpstreamPlanetLoadEvent;
 import gg.mylittleplanet.protocol.event.player.connection.*;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.proxy.ProtocolEventBusType;
@@ -85,10 +84,9 @@ public class PlayerConnectionListener {
         this.handleSourceRelease(player)
                 .thenCompose(ignored ->
                         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                                .request(
+                                .postAndWaitForResponse(
                                         new DownstreamPlayerLoadRequestEvent(playerId, initialJoin),
-                                        targetServer,
-                                        UpstreamPlayerLoadedEvent.class
+                                        targetServer
                                 )
                 )
                 .thenCompose(ignored ->
@@ -121,10 +119,9 @@ public class PlayerConnectionListener {
                 .map(server -> {
                     // Tell the OLD server to save the player
                     return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                            .request(
+                            .postAndWaitForResponse(
                                     new DownstreamPlayerUnloadRequestEvent(player.getUniqueId(), false),
-                                    server.getServerInfo().getName(),
-                                    UpstreamPlayerUnloadedEvent.class
+                                    server.getServerInfo().getName()
                             )
                             .thenApply(v -> (Void) null);
                 })
@@ -151,10 +148,9 @@ public class PlayerConnectionListener {
 
         System.out.println("Calling planet load to " + serverId);
         return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .request(
+                .postAndWaitForResponse(
                         new DownstreamPlanetRequestLoadEvent(planetId, proxyPlayer.getPlayerId()),
-                        serverId,
-                        UpstreamPlanetLoadEvent.class
+                        serverId
                 )
                 .thenApply(res -> (Void) null);
     }
