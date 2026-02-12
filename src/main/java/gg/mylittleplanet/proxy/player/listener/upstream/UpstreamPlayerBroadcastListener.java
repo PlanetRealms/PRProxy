@@ -16,9 +16,7 @@ public class UpstreamPlayerBroadcastListener implements ProtocolEventSubscriber<
 
     @Override
     public void onEventInternal(@NotNull UpstreamPlayerBroadcastEvent event) {
-        final Component component = ColorUtils.color(
-                event.getMessage()
-        );
+        final Component component = event.getMessage();
 
         this.server.getAllPlayers()
                 .forEach(player -> player.sendMessage(component));
