@@ -1,7 +1,6 @@
 package gg.mylittleplanet.proxy.player.listener.upstream;
 
 import com.velocitypowered.api.proxy.ProxyServer;
-import gg.mylittleplanet.commons.utils.ColorUtils;
 import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.player.UpstreamPlayerBroadcastEvent;
 import gg.mylittleplanet.protocol.annotation.MLPRemoteListener;
@@ -16,9 +15,7 @@ public class UpstreamPlayerBroadcastListener implements ProtocolEventSubscriber<
 
     @Override
     public void onEventInternal(@NotNull UpstreamPlayerBroadcastEvent event) {
-        final Component component = ColorUtils.color(
-                event.getMessage()
-        );
+        final Component component = event.getMessage();
 
         this.server.getAllPlayers()
                 .forEach(player -> player.sendMessage(component));

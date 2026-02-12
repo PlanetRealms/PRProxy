@@ -17,7 +17,12 @@ public enum ProtocolEventBusType {
      * This proxy event bus is used for communication
      * regarding SkyBlock operations.
      */
-    SKYBLOCK("proxy.events");
+    SKYBLOCK("proxy.events"),
+    /**
+     * This proxy event bus is used for RPCs.
+     * Do not use directly.
+     */
+    RPC("rpc");
 
     private final @NotNull String queueNameSuffix;
 }

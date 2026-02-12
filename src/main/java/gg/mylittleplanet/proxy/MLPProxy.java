@@ -2,6 +2,7 @@ package gg.mylittleplanet.proxy;
 
 import com.google.gson.Gson;
 import com.google.inject.Inject;
+import com.rabbitmq.client.Channel;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
@@ -21,7 +22,6 @@ import gg.mylittleplanet.event.EventSubscription;
 import gg.mylittleplanet.event.bus.EventBus;
 import gg.mylittleplanet.event.bus.SimpleEventBus;
 import gg.mylittleplanet.event.impl.rabbitmq.RabbitEventBus;
-import gg.mylittleplanet.event.impl.rabbitmq.RabbitListener;
 import gg.mylittleplanet.event.impl.rabbitmq.RabbitManager;
 import gg.mylittleplanet.event.registry.EventRegistry;
 import gg.mylittleplanet.event.registry.SimpleEventRegistry;
@@ -41,7 +41,6 @@ import gg.mylittleplanet.proxy.config.ConfigPropertyClass;
 import gg.mylittleplanet.proxy.logger.DebugLoggerFactory;
 import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
-import gg.mylittleplanet.proxy.redirect.RedirectedPlayerManager;
 import gg.mylittleplanet.proxy.server.BackendServerManager;
 import gg.mylittleplanet.proxy.server.BackendServerPingManager;
 import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
@@ -72,7 +71,6 @@ public class MLPProxy implements MLPProtocolPlatform {
     private final TwoFactorAuthManager twoFactorAuthManager = new TwoFactorAuthManager();
     private final ProxyPlanetManager proxyPlanetManager = new ProxyPlanetManager();
     private final BackendServerManager backendServerManager = new BackendServerManager();
-    private final RedirectedPlayerManager redirectedPlayerManager = new RedirectedPlayerManager();
     private final BackendServerPingManager backendServerPingManager = new BackendServerPingManager();
     // private final Logger logger;
     private final GsonFactory gsonFactory = new GsonFactory();
@@ -83,7 +81,6 @@ public class MLPProxy implements MLPProtocolPlatform {
     private final Set<Object> listeners = new HashSet<>();
     private RabbitManager rabbitManager;
     private EventBus<ProtocolEvent> localEventBus;
-    private RabbitListener<ProtocolEvent> rabbitListener;
     private CodecRegistry codecRegistry;
     private Datastore mongoDatastore;
     private MLPProxyPlayerManager proxyPlayerManager;
@@ -163,7 +160,7 @@ public class MLPProxy implements MLPProtocolPlatform {
 
         final EventBus.EventExceptionHandler exceptionHandler = new EventBus.EventExceptionHandler() {
             @Override
-            public <E> void eventExceptionCaught(@NotNull EventBus<? super E> eventBus, @NotNull EventSubscription<? super E> eventSubscription, @NotNull E e, @NotNull Throwable throwable) {
+            public <E> void eventExceptionCaught(@NotNull EventBus<? super E> eventBus, @NotNull EventSubscription<? super E, ?> eventSubscription, @NotNull E e, @NotNull Throwable throwable) {
                 DEBUG_LOGGER.error(DebugSourceImpl.RABBITMQ,
                         String.format(
                                 "Error dispatching event: %s to subscriber: %s",
@@ -178,32 +175,33 @@ public class MLPProxy implements MLPProtocolPlatform {
         this.commands.addAll(MLPAnnotationsReflection.registerCommands(this.getClass().getClassLoader(), this.getClass().getPackageName()));
 
         this.localEventBus = new SimpleEventBus<>(localEventRegistry, exceptionHandler);
-        this.rabbitListener = new RabbitListener<>(rabbitManager.getChannel(), gson, localEventBus, serverId);
 
         MLPAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
 
         for (ProtocolEventBusType busType : ProtocolEventBusType.values())
-            this.registerEventBus(busType);
+            this.registerEventBus(busType, exceptionHandler);
 
         this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
     }
 
-    private void registerEventBus(ProtocolEventBusType busType) {
+    private void registerEventBus(ProtocolEventBusType busType, EventBus.EventExceptionHandler exceptionHandler) {
         final String exchange = RabbitMQ.EVENTS_EXCHANGE.get().get(busType);
         if (exchange == null)
             throw new IllegalStateException("RabbitMQ exchange for " + busType.name() + " is not configured.");
 
-        final ProtocolEventBus eventBus = new ProtocolEventBus(exchange, this.gson, this.rabbitManager.getChannel(), this.serverId);
-
         try {
+            final Channel channel = this.rabbitManager.createChannel();
+            final ProtocolEventBus eventBus = new ProtocolEventBus(exchange, this.gson, channel, this.serverId, this.localEventBus, this.localEventRegistry);
+
             final String queueName = this.serverId + "." + busType.getQueueNameSuffix();
             this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange, RabbitEventBus.BROADCAST_KEY, serverId);
-            this.rabbitListener.startListening(queueName);
+            eventBus.startListening(queueName);
+
+            this.eventBusMap.put(busType, eventBus);
         } catch (IOException e) {
             throw new RuntimeException("Failed to initialize RabbitMQ event bus for " + busType.name(), e);
         }
 
-        this.eventBusMap.put(busType, eventBus);
     }
 
     public @NotNull ProtocolEventBus getBus(@NotNull ProtocolEventBusType busType) {
@@ -221,7 +219,7 @@ public class MLPProxy implements MLPProtocolPlatform {
     }
 
     @Override
-    public <E extends ProtocolEvent> void registerRemoteListener(@NotNull Class<E> eventType, @NotNull EventSubscriber<E> subscriber) {
+    public <E extends ProtocolEvent, R extends ProtocolEvent> void registerRemoteListener(@NotNull Class<E> eventType, @NotNull EventSubscriber<E, R> subscriber) {
         this.localEventRegistry.subscribe(eventType, subscriber);
     }
 }
