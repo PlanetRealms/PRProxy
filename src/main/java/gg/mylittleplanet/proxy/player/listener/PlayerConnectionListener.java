@@ -84,7 +84,7 @@ public class PlayerConnectionListener {
         this.handleSourceRelease(player)
                 .thenCompose(ignored ->
                         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                                .postAndWaitForResponse(
+                                .postToServerAndWaitForResponse(
                                         new DownstreamPlayerLoadRequestEvent(playerId, initialJoin),
                                         targetServer
                                 )
@@ -119,7 +119,7 @@ public class PlayerConnectionListener {
                 .map(server -> {
                     // Tell the OLD server to save the player
                     return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                            .postAndWaitForResponse(
+                            .postToServerAndWaitForResponse(
                                     new DownstreamPlayerUnloadRequestEvent(player.getUniqueId(), false),
                                     server.getServerInfo().getName()
                             )
@@ -148,7 +148,7 @@ public class PlayerConnectionListener {
 
         System.out.println("Calling planet load to " + serverId);
         return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .postAndWaitForResponse(
+                .postToServerAndWaitForResponse(
                         new DownstreamPlanetRequestLoadEvent(planetId, proxyPlayer.getPlayerId()),
                         serverId
                 )

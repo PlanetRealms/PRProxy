@@ -65,7 +65,7 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
 
         final String serverName = currentServer.get().getServerInfo().getName();
         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .postAndWaitForResponse(
+                .postToServerAndWaitForResponse(
                         new DownstreamPlayerUnloadRequestEvent(playerId, false),
                         currentServer.get().getServerInfo().getName()
                 )
