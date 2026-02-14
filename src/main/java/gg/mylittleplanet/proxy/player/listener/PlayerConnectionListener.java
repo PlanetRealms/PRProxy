@@ -9,6 +9,7 @@ import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.scheduler.Scheduler;
+import gg.mylittleplanet.commons.utils.ColorUtils;
 import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.annotation.MLPListener;
 import gg.mylittleplanet.protocol.event.planet.DownstreamPlanetRequestLoadEvent;
@@ -19,6 +20,9 @@ import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayer;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
 import gg.mylittleplanet.proxy.server.BackendServerManager;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -63,7 +67,6 @@ public class PlayerConnectionListener {
         DEBUG_LOGGER.info(DebugSourceImpl.PLAYER_CONNECTION, "Handling server connect event for " + event.getPlayer().getUsername());
         final Player player = event.getPlayer();
         final UUID playerId = player.getUniqueId();
-        final String username = player.getUsername();
 
         final RegisteredServer previousServer = event.getPreviousServer();
 
@@ -89,10 +92,13 @@ public class PlayerConnectionListener {
                                         targetServer
                                 )
                 )
-                .thenCompose(ignored ->
-                        this.handlePlanetLogic(proxyPlayer)
-                )
-                .thenAccept(ignored -> {
+                .thenCompose(result -> {
+                    if (!result)
+                        throw new RuntimeException("Failed to load player data for " + player.getUsername());
+
+                    return this.handlePlanetLogic(proxyPlayer);
+                })
+                .thenAccept(result -> {
                             if (!initialJoin) {
                                 INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                                         .post(
@@ -108,8 +114,12 @@ public class PlayerConnectionListener {
                         }
                 )
                 .exceptionally(ex -> {
-                    DEBUG_LOGGER.error(DebugSourceImpl.PLAYER_CONNECTION, "Handover failed", ex);
+                    event.setResult(ServerPreConnectEvent.ServerResult.denied());
                     continuation.resumeWithException(ex);
+                    player.disconnect(
+                            Component.text("Internal failure. Please try again later.")
+                                    .color(NamedTextColor.RED)
+                    );
                     return null;
                 });
     }
@@ -144,7 +154,9 @@ public class PlayerConnectionListener {
         }
 
         if (serverId == null)
-            throw new IllegalStateException("No planet server available");
+            return CompletableFuture.failedFuture(
+                    new RuntimeException("No planet server available to load planet " + planetId + " for player " + proxyPlayer.getPlayerId())
+            );
 
         System.out.println("Calling planet load to " + serverId);
         return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
@@ -152,7 +164,7 @@ public class PlayerConnectionListener {
                         new DownstreamPlanetRequestLoadEvent(planetId, proxyPlayer.getPlayerId()),
                         serverId
                 )
-                .thenApply(res -> (Void) null);
+                .thenApply(res -> null);
     }
 
 
