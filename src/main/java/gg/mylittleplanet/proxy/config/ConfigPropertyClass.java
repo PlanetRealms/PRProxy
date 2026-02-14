@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
@@ -117,7 +118,7 @@ public abstract class ConfigPropertyClass {
             if (in == null) return null;
             
             YamlConfigurationLoader defaultLoader = YamlConfigurationLoader.builder()
-                    .source(() -> new java.io.BufferedReader(new java.io.InputStreamReader(in)))
+                    .source(() -> new BufferedReader(new java.io.InputStreamReader(in)))
                     .build();
             return defaultLoader.load();
         } catch (IOException e) {
