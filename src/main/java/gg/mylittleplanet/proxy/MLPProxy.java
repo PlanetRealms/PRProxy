@@ -33,6 +33,7 @@ import gg.mylittleplanet.protocol.annotation.reflection.MLPAnnotationsReflection
 import gg.mylittleplanet.protocol.event.ProtocolEvent;
 import gg.mylittleplanet.protocol.event.ProtocolEventBus;
 import gg.mylittleplanet.protocol.event.server.DownstreamServerInfoRequestEvent;
+import gg.mylittleplanet.protocol.event.trade.UpstreamPlayerTradeStartEvent;
 import gg.mylittleplanet.protocol.gson.GsonFactory;
 import gg.mylittleplanet.protocol.server.ProtocolServerType;
 import gg.mylittleplanet.proxy.MLPConfig.MongoDB;
@@ -43,6 +44,7 @@ import gg.mylittleplanet.proxy.planet.ProxyPlanetManager;
 import gg.mylittleplanet.proxy.player.MLPProxyPlayerManager;
 import gg.mylittleplanet.proxy.server.BackendServerManager;
 import gg.mylittleplanet.proxy.server.BackendServerPingManager;
+import gg.mylittleplanet.proxy.trade.ProxyTradeManager;
 import gg.mylittleplanet.proxy.two_factor_auth.TwoFactorAuthManager;
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
@@ -53,6 +55,7 @@ import org.slf4j.Logger;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Function;
 
 @Plugin(id = "mlpproxy", name = "MLPProxy", version = BuildConstants.VERSION)
 @Getter
@@ -84,6 +87,7 @@ public class MLPProxy implements MLPProtocolPlatform {
     private CodecRegistry codecRegistry;
     private Datastore mongoDatastore;
     private MLPProxyPlayerManager proxyPlayerManager;
+    private ProxyTradeManager proxyTradeManager;
 
     @Inject
     public MLPProxy(ProxyServer proxy, @DataDirectory Path dataDir, Logger logger) {
@@ -114,6 +118,8 @@ public class MLPProxy implements MLPProtocolPlatform {
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
         this.startTasks();
+
+        this.proxyTradeManager = new ProxyTradeManager();
     }
 
     @Subscribe
@@ -174,9 +180,8 @@ public class MLPProxy implements MLPProtocolPlatform {
 
         this.commands.addAll(MLPAnnotationsReflection.registerCommands(this.getClass().getClassLoader(), this.getClass().getPackageName()));
 
-        this.localEventBus = new SimpleEventBus<>(localEventRegistry, exceptionHandler);
-
         MLPAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
+        this.localEventBus = new SimpleEventBus<>(localEventRegistry, exceptionHandler);
 
         for (ProtocolEventBusType busType : ProtocolEventBusType.values())
             this.registerEventBus(busType, exceptionHandler);
@@ -220,6 +225,8 @@ public class MLPProxy implements MLPProtocolPlatform {
 
     @Override
     public <E extends ProtocolEvent, R> void registerRemoteListener(@NotNull Class<E> eventType, @NotNull EventSubscriber<E, R> subscriber) {
+        System.out.println(eventType.getName());
+        System.out.println(subscriber.getClass());
         this.localEventRegistry.subscribe(eventType, subscriber);
     }
 }
