@@ -114,12 +114,11 @@ public class MLPProxy implements MLPProtocolPlatform {
 
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
         this.registeredConfigs = MLPAnnotationsReflection.registerConfigs(this.getClass().getClassLoader(), ConfigPropertyClass.class, this.getClass().getPackageName());
+        this.proxyTradeManager = new ProxyTradeManager();
 
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
         this.startTasks();
-
-        this.proxyTradeManager = new ProxyTradeManager();
     }
 
     @Subscribe

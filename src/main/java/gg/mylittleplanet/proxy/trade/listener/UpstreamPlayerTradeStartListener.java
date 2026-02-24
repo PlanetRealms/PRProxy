@@ -18,12 +18,11 @@ import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 @MLPRemoteListener(UpstreamPlayerTradeStartEvent.class)
 public class UpstreamPlayerTradeStartListener implements ProtocolRPCEventSubscriber<UpstreamPlayerTradeStartEvent> {
+    private final ProxyTradeManager proxyTradeManager = INSTANCE.getProxyTradeManager();
 
     @Override
     public @NotNull CompletableFuture<RPCResponse<?>> onEventInternal(@NonNull UpstreamPlayerTradeStartEvent event) {
-        System.out.println("Received start");
-
-        final UUID tradeId = INSTANCE.getProxyTradeManager().getUnusedRandomId();
+        final UUID tradeId = this.proxyTradeManager.getUnusedRandomId();
         final ProxyTradeInfo info = new ProxyTradeInfo(
                 tradeId,
                 event.getPlayerTradeInfo(),
@@ -35,7 +34,7 @@ public class UpstreamPlayerTradeStartListener implements ProtocolRPCEventSubscri
                                 entry -> false
                         ))
         );
-        INSTANCE.getProxyTradeManager().add(tradeId, info);
+        this.proxyTradeManager.add(tradeId, info);
 
         return CompletableFuture.completedFuture(RPCResponse.forEvent(event, tradeId));
     }
