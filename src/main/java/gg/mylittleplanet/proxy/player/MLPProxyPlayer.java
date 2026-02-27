@@ -20,7 +20,7 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PUBLIC)
 public class MLPProxyPlayer {
     @Id
-    private UUID playerId;
+    private @NotNull UUID playerId;
     private @Nullable ProtocolServerType lastServerType;
     private @Nullable UUID lastPlanetId;
     private @Nullable UUID planetId;
