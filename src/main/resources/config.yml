@@ -6,7 +6,6 @@ rabbitmq:
   events-exchange:
     TWO_FACTOR_AUTH: mylittleplanet.2fa.events
     SKYBLOCK: mylittleplanet.proxy.events
-    RPC: mylittleplanet.rpc
 
 join-rate:
   time-window: 60000
