@@ -36,7 +36,7 @@ public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSu
         final Player player = this.proxy.getPlayer(playerId).orElse(null);
         if (player == null) {
             DEBUG_LOGGER.warn(
-                    DebugSourceImpl.SERVER_REDIRECT,
+                    DebugSourceImpl.PLAYER_CONNECTION,
                     "Player not found in the proxy when trying to redirect. Possibly disconnected?"
             );
             return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
@@ -45,7 +45,7 @@ public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSu
         final RegisteredServer bestServer = this.backendServerManager.findBestServer(proxyPlayer, serverType).orElse(null);
         if (bestServer == null) {
             DEBUG_LOGGER.error(
-                    DebugSourceImpl.SERVER_REDIRECT,
+                    DebugSourceImpl.PLAYER_CONNECTION,
                     "Unable to find a " + serverType + " server to redirect " + playerId + " to"
             );
             return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
