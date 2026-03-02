@@ -5,6 +5,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 
 import gg.mylittleplanet.event.impl.rabbitmq.rpc.RPCResponse;
+import gg.mylittleplanet.protocol.DebugSourceImpl;
 import gg.mylittleplanet.protocol.annotation.MLPRemoteListener;
 import gg.mylittleplanet.protocol.event.ProtocolRPCEventSubscriber;
 import gg.mylittleplanet.protocol.event.player.connection.UpstreamPlayerRedirectRequestEvent;
@@ -17,6 +18,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
+import static gg.mylittleplanet.proxy.MLPProxy.DEBUG_LOGGER;
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 @MLPRemoteListener(UpstreamPlayerRedirectRequestEvent.class)
@@ -26,16 +28,28 @@ public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSu
     private final MLPProxyPlayerManager playerManager = INSTANCE.getProxyPlayerManager();
 
     @Override
-    public CompletableFuture<RPCResponse<?>> onEventInternal(@NotNull UpstreamPlayerRedirectRequestEvent event) {
+    public @NotNull CompletableFuture<RPCResponse<?>> onEventInternal(@NotNull UpstreamPlayerRedirectRequestEvent event) {
         final UUID playerId = event.getPlayerId();
         final ProtocolServerType serverType = event.getServerRedirectType();
         final MLPProxyPlayer proxyPlayer = this.playerManager.getFromCache(playerId);
 
         final Player player = this.proxy.getPlayer(playerId).orElse(null);
-        if (player == null) return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
+        if (player == null) {
+            DEBUG_LOGGER.warn(
+                    DebugSourceImpl.SERVER_REDIRECT,
+                    "Player not found in the proxy when trying to redirect. Possibly disconnected?"
+            );
+            return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
+        }
 
         final RegisteredServer bestServer = this.backendServerManager.findBestServer(proxyPlayer, serverType).orElse(null);
-        if (bestServer == null) return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
+        if (bestServer == null) {
+            DEBUG_LOGGER.error(
+                    DebugSourceImpl.SERVER_REDIRECT,
+                    "Unable to find a " + serverType + " server to redirect " + playerId + " to"
+            );
+            return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
+        }
 
         if (event.isSendToServer())
             player.createConnectionRequest(bestServer).fireAndForget();
