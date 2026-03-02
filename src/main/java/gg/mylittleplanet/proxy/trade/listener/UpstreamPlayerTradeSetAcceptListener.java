@@ -4,8 +4,7 @@ import gg.mylittleplanet.protocol.annotation.MLPRemoteListener;
 import gg.mylittleplanet.protocol.event.ProtocolEventSubscriber;
 import gg.mylittleplanet.protocol.event.trade.UpstreamPlayerTradeSetAcceptEvent;
 import gg.mylittleplanet.proxy.trade.ProxyTradeInfo;
-import gg.mylittleplanet.proxy.trade.ProxyTradeManager;
-import org.jspecify.annotations.NonNull;
+import org.jetbrains.annotations.NotNull;
 
 import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
@@ -13,7 +12,7 @@ import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 public class UpstreamPlayerTradeSetAcceptListener implements ProtocolEventSubscriber<UpstreamPlayerTradeSetAcceptEvent> {
 
     @Override
-    public void onEventInternal(@NonNull UpstreamPlayerTradeSetAcceptEvent event) {
+    public void onEventInternal(@NotNull UpstreamPlayerTradeSetAcceptEvent event) {
         final ProxyTradeInfo info = INSTANCE.getProxyTradeManager().get(event.getTradeId());
         if (info == null) return;
 

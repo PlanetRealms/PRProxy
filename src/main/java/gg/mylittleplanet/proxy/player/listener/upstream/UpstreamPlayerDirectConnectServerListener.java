@@ -11,7 +11,6 @@ import static gg.mylittleplanet.proxy.MLPProxy.INSTANCE;
 
 @MLPRemoteListener(UpstreamPlayerDirectConnectServerEvent.class)
 public class UpstreamPlayerDirectConnectServerListener implements ProtocolEventSubscriber<UpstreamPlayerDirectConnectServerEvent> {
-    private final MLPProxyPlayerManager playerManager = INSTANCE.getProxyPlayerManager();
 
     @Override
     public void onEventInternal(@NotNull UpstreamPlayerDirectConnectServerEvent event) {
