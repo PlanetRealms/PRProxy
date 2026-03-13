@@ -82,7 +82,7 @@ public class PlayerConnectionListener {
         // 3. Load Planet Data
         // 4. Continue Login
         // This guarantees all data is loaded.
-        this.handleSourceRelease(player)
+        this.handleSourceRelease(player, initialJoin)
                 .thenCompose(ignored ->
                         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                                 .postToServerAndWaitForResponse(
@@ -122,13 +122,13 @@ public class PlayerConnectionListener {
                 });
     }
 
-    private CompletableFuture<Void> handleSourceRelease(Player player) {
+    private CompletableFuture<Void> handleSourceRelease(Player player, boolean initialJoin) {
         return player.getCurrentServer()
                 .map(server -> {
                     // Tell the OLD server to save the player
                     return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                             .postToServerAndWaitForResponse(
-                                    new DownstreamPlayerUnloadRequestEvent(player.getUniqueId(), false),
+                                    new DownstreamPlayerUnloadRequestEvent(player.getUniqueId(), !initialJoin),
                                     server.getServerInfo().getName()
                             )
                             .thenApply(v -> (Void) null);

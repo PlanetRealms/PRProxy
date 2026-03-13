@@ -198,7 +198,7 @@ public class MLPProxy implements MLPProtocolPlatform {
             final ProtocolEventBus eventBus = new ProtocolEventBus(exchange, this.gson, channel, this.serverId, this.localEventBus, this.localEventRegistry);
 
             final String queueName = this.serverId + "." + busType.getQueueNameSuffix();
-            this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange, RabbitEventBus.BROADCAST_KEY, serverId);
+            this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange, 10000L, RabbitEventBus.BROADCAST_KEY, serverId);
             eventBus.startListening(queueName);
 
             this.eventBusMap.put(busType, eventBus);
@@ -224,8 +224,6 @@ public class MLPProxy implements MLPProtocolPlatform {
 
     @Override
     public <E extends ProtocolEvent, R> void registerRemoteListener(@NotNull Class<E> eventType, @NotNull EventSubscriber<E, R> subscriber) {
-        System.out.println(eventType.getName());
-        System.out.println(subscriber.getClass());
         this.localEventRegistry.subscribe(eventType, subscriber);
     }
 }
