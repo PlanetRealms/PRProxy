@@ -138,7 +138,7 @@ public class PlayerConnectionListener {
 
     private CompletableFuture<Void> handlePlanetLogic(MLPProxyPlayer proxyPlayer) {
         final UUID planetId = proxyPlayer.getPlanetId();
-        System.out.println(planetId);
+        System.out.println("PLANET ID = " + planetId);
 
         // If no planet is needed, complete immediately
         if (planetId == null)

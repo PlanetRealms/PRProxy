@@ -100,7 +100,7 @@ public class MLPProxyPlayerManager extends MongoDataMapManager<UUID, MLPProxyPla
         if (serverName != null) {
             final ProtocolServerType serverType = INSTANCE.getBackendServerManager().get(serverName).serverType();
 
-            System.out.println(mlpPlayer);
+            System.out.println("MLP PLAYER = " + mlpPlayer);
 
             mlpPlayer.setLastServerType(serverType);
             mlpPlayer.setLastPlanetId(lastPlanetId);
