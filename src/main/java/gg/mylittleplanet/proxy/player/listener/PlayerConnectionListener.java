@@ -83,12 +83,17 @@ public class PlayerConnectionListener {
         // 4. Continue Login
         // This guarantees all data is loaded.
         this.handleSourceRelease(player, initialJoin)
-                .thenCompose(ignored ->
-                        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                                .postToServerAndWaitForResponse(
-                                        new DownstreamPlayerLoadRequestEvent(playerId, initialJoin),
-                                        targetServer
-                                )
+                .thenCompose(ignored -> {
+                            DEBUG_LOGGER.debug(
+                                    DebugSourceImpl.PLAYER_CONNECTION,
+                                    "Handling server connect event for " + event.getPlayer().getUsername()
+                            );
+                            return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                                    .postToServerAndWaitForResponse(
+                                            new DownstreamPlayerLoadRequestEvent(playerId, initialJoin),
+                                            targetServer
+                                    );
+                        }
                 )
                 .thenCompose(result -> {
                     if (!result)
@@ -98,6 +103,10 @@ public class PlayerConnectionListener {
                 })
                 .thenAccept(result -> {
                             if (!initialJoin) {
+                                DEBUG_LOGGER.debug(
+                                        DebugSourceImpl.PLAYER_CONNECTION,
+                                        "Posting player switch server event for " + player.getUsername() + " from " + previousServer.getServerInfo().getName() + " to " + targetServer
+                                );
                                 INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                                         .post(
                                                 new DownstreamPlayerSwitchServerEvent(
@@ -108,10 +117,18 @@ public class PlayerConnectionListener {
                                         );
                             }
 
+                            DEBUG_LOGGER.debug(
+                                    DebugSourceImpl.PLAYER_CONNECTION,
+                                    "Successfully loaded player data and planet data for " + player.getUsername() + ". Continuing connection."
+                            );
                             continuation.resume();
                         }
                 )
                 .exceptionally(ex -> {
+                    DEBUG_LOGGER.error(
+                            DebugSourceImpl.PLAYER_CONNECTION,
+                            "Failed to load player data for " + player.getUsername() + ". Continuing connection."
+                    );
                     event.setResult(ServerPreConnectEvent.ServerResult.denied());
                     continuation.resumeWithException(ex);
                     player.disconnect(
@@ -123,6 +140,10 @@ public class PlayerConnectionListener {
     }
 
     private CompletableFuture<Void> handleSourceRelease(Player player, boolean initialJoin) {
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Handling source release event for " + player.getUsername()
+        );
         return player.getCurrentServer()
                 .map(server -> {
                     // Tell the OLD server to save the player
