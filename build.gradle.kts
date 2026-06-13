@@ -9,7 +9,7 @@ plugins {
     id("com.gradleup.shadow") version "9.1.0"
 }
 
-group = "gg.mylittleplanet"
+group = "com.planetrealms"
 version = "0.1-SNAPSHOT"
 
 repositories {
@@ -23,7 +23,7 @@ dependencies {
     compileOnly("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
     annotationProcessor("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
 
-    implementation("gg.mylittleplanet:MLPProtocol:0.1-SNAPSHOT:all")
+    implementation("com.planetrealms:PRProtocol:0.1-SNAPSHOT:all")
     implementation("dev.jorel:commandapi-velocity-shade:11.1.0")
 }
 

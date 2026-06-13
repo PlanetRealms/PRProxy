@@ -4,8 +4,8 @@ rabbitmq:
   username: guest
   password: guest
   events-exchange:
-    TWO_FACTOR_AUTH: mylittleplanet.2fa.events
-    SKYBLOCK: mylittleplanet.proxy.events
+    TWO_FACTOR_AUTH: planetrealms.2fa.events
+    SKYBLOCK: planetrealms.proxy.events
 
 join-rate:
   time-window: 60000
@@ -19,7 +19,7 @@ mongodb:
   auth: admin
   username: worldmanager
   password: worldmanager
-  database: mylittleplanet
+  database: planetrealms
   uri: ''
 
 keep-alive:

@@ -1,4 +1,4 @@
-package gg.mylittleplanet.proxy;
+package com.planetrealms.proxy;
 
 // The constants are replaced before compilation
 public class BuildConstants {

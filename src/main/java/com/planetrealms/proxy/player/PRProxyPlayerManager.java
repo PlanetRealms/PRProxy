@@ -1,0 +1,112 @@
+package com.planetrealms.proxy.player;
+
+import com.google.common.cache.CacheBuilder;
+import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ServerConnection;
+import com.planetrealms.commons.mongo.MongoDataMapManager;
+import com.planetrealms.morphia.Datastore;
+import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.event.player.connection.DownstreamPlayerDisconnectEvent;
+import com.planetrealms.protocol.event.player.connection.DownstreamPlayerUnloadRequestEvent;
+import com.planetrealms.protocol.server.ProtocolServerType;
+import com.planetrealms.proxy.ProtocolEventBusType;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+
+import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
+import static com.planetrealms.proxy.PRProxy.INSTANCE;
+
+/**
+ * MongoDB-backed manager for PRProxyPlayer entities using Morphia.
+ */
+public class PRProxyPlayerManager extends MongoDataMapManager<UUID, PRProxyPlayer> {
+
+    public PRProxyPlayerManager(@NotNull Datastore datastore) {
+        super(
+                CacheBuilder.newBuilder().build(),
+                datastore,
+                PRProxyPlayer.class,
+                uuid -> uuid // UUID is already the Morphia @Id
+        );
+    }
+
+    @Override
+    protected @NotNull UUID extractKeyFromValue(@NotNull PRProxyPlayer value) {
+        return value.getPlayerId();
+    }
+
+    @Override
+    public void scheduleSaving(@NotNull Runnable saveAction) {
+        INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, () ->
+                        this.getValues().forEach(this::saveValue)
+                )
+                .delay(30, TimeUnit.SECONDS)
+                .repeat(30, TimeUnit.SECONDS)
+                .schedule();
+    }
+
+    public PRProxyPlayer getFromCache(@NotNull Player player) {
+        return this.getFromCache(player.getUniqueId());
+    }
+
+    public void sendDisconnectEvent(@NotNull Player player) {
+        if (this.getFromCache(player) == null) return;
+
+        final UUID playerId = player.getUniqueId();
+        final Optional<ServerConnection> currentServer = player.getCurrentServer();
+        // FIXME add a print?? and maybe remove from cache here as well??
+        if (currentServer.isEmpty()) {
+            this.unloadPlayer(playerId, null, null);
+            return; // no server found, probably crashed or closed
+        }
+
+        final String serverName = currentServer.get().getServerInfo().getName();
+        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                .postToServerAndWaitForResponse(
+                        new DownstreamPlayerUnloadRequestEvent(playerId, false),
+                        currentServer.get().getServerInfo().getName()
+                )
+                .thenAccept(response -> this.unloadPlayer(playerId, serverName, response.getLastPlanetId()))
+                .exceptionally(ex -> {
+                    DEBUG_LOGGER.error(
+                            DebugSourceImpl.PROTOCOL_EVENTS,
+                            "An error occurred while unloading player: " + ex);
+                    return null;
+                });
+
+        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamPlayerDisconnectEvent(playerId, player.getUsername()));
+    }
+
+    public void setPlayerPlanetId(@NotNull UUID playerId, @Nullable UUID planetId) {
+        System.out.println("Changing planet ID for " + playerId + " to " + planetId);
+
+        final PRProxyPlayer PRPlayer = this.getFromCache(playerId);
+        PRPlayer.setPlanetId(planetId);
+    }
+
+    /**
+     * This unloads the player from the cache, and also sets their last server type.
+     * @param playerId Player ID to unload
+     * @param serverName Server name that they disconnected from
+     */
+    public void unloadPlayer(@NotNull UUID playerId, @Nullable String serverName, @Nullable UUID lastPlanetId) {
+        final PRProxyPlayer PRPlayer = this.getFromCache(playerId);
+
+        System.out.println("Unloading player " + playerId);
+
+        if (serverName != null) {
+            final ProtocolServerType serverType = INSTANCE.getBackendServerManager().get(serverName).serverType();
+
+            System.out.println("PR PLAYER = " + PRPlayer);
+
+            PRPlayer.setLastServerType(serverType);
+            PRPlayer.setLastPlanetId(lastPlanetId);
+        }
+
+        this.removeFromCache(playerId);
+        this.saveValue(PRPlayer);
+    }
+}
