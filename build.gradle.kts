@@ -25,6 +25,7 @@ dependencies {
 
     implementation("com.planetrealms:PRProtocol:0.1-SNAPSHOT:all")
     implementation("dev.jorel:commandapi-velocity-shade:11.1.0")
+    implementation("com.planetrealms:PRTestEvents-proxy:0.1-SNAPSHOT")
 }
 
 val targetJavaVersion = 21

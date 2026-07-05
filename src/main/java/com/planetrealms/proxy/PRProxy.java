@@ -2,6 +2,7 @@ package com.planetrealms.proxy;
 
 import com.google.gson.Gson;
 import com.google.inject.Inject;
+import com.planetrealms.proxy.test.ProxyTestInfrastructure;
 import com.rabbitmq.client.Channel;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
@@ -33,7 +34,6 @@ import com.planetrealms.protocol.annotation.reflection.PRAnnotationsReflection;
 import com.planetrealms.protocol.event.ProtocolEvent;
 import com.planetrealms.protocol.event.ProtocolEventBus;
 import com.planetrealms.protocol.event.server.DownstreamServerInfoRequestEvent;
-import com.planetrealms.protocol.event.trade.UpstreamPlayerTradeStartEvent;
 import com.planetrealms.protocol.gson.GsonFactory;
 import com.planetrealms.protocol.server.ProtocolServerType;
 import com.planetrealms.proxy.PRConfig.MongoDB;
@@ -56,7 +56,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.*;
 
-@Plugin(id = "prproxy", name = "PRProxy", version = BuildConstants.VERSION)
+@Plugin(id = "prproxy", name = "PRProxy", version = com.planetrealms.proxy.BuildConstants.VERSION)
 @Getter
 public class PRProxy implements PRProtocolPlatform {
     public static PRProxy INSTANCE;
@@ -64,6 +64,7 @@ public class PRProxy implements PRProtocolPlatform {
     public static PRCommons COMMONS;
     public static DebugLogger DEBUG_LOGGER;
 
+    private ProxyTestInfrastructure proxyTestInfrastructure;
     private final String serverId;
     private final ProxyServer proxy;
     private final Path dataDir;
@@ -118,6 +119,14 @@ public class PRProxy implements PRProtocolPlatform {
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
         this.startTasks();
+
+        this.proxyTestInfrastructure = new ProxyTestInfrastructure(this);
+        try {
+            this.proxyTestInfrastructure.initialize();
+        } catch (Exception e) {
+            // FIXME do this nicely!! MAYBE CONFIG TEST OPTION? PROBS NOT, WOULD SUCK ON BUILD
+            throw new RuntimeException(e);
+        }
     }
 
     @Subscribe
