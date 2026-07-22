@@ -4,9 +4,9 @@ import org.jetbrains.gradle.ext.taskTriggers
 plugins {
     java
     eclipse
-    id("io.freefair.lombok") version "8.11"
-    id("org.jetbrains.gradle.plugin.idea-ext") version "1.1.8"
-    id("com.gradleup.shadow") version "9.1.0"
+    id("io.freefair.lombok") version "9.5.0"
+    id("org.jetbrains.gradle.plugin.idea-ext") version "1.4.1"
+    id("com.gradleup.shadow") version "9.6.0"
 }
 
 group = "com.planetrealms"
@@ -20,22 +20,22 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
-    annotationProcessor("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
+    compileOnly("com.velocitypowered:velocity-api:4.1.0-SNAPSHOT")
+    annotationProcessor("com.velocitypowered:velocity-api:4.1.0-SNAPSHOT")
 
-    implementation("com.planetrealms:PRProtocol:0.1-SNAPSHOT:all")
-    implementation("dev.jorel:commandapi-velocity-shade:11.1.0")
+    implementation("com.planetrealms:PRProtocol-shadow:0.1-SNAPSHOT")
+    implementation("dev.jorel:commandapi-velocity-shade:11.2.0")
     implementation("com.planetrealms:PRTestEvents-proxy:0.1-SNAPSHOT")
 }
 
-val targetJavaVersion = 21
+val javaVersion = 25
 java {
-    toolchain.languageVersion.set(JavaLanguageVersion.of(targetJavaVersion))
+    toolchain.languageVersion.set(JavaLanguageVersion.of(javaVersion))
 }
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
-    options.release.set(targetJavaVersion)
+    options.release.set(javaVersion)
 }
 
 val templateSource = file("src/main/templates")
@@ -57,5 +57,9 @@ project.eclipse.synchronizationTasks(generateTemplates)
 tasks {
     assemble {
         dependsOn(shadowJar)
+    }
+    
+    shadowJar {
+        archiveClassifier.set("")
     }
 }
