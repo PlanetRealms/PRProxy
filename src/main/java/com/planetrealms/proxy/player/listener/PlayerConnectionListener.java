@@ -207,7 +207,7 @@ public class PlayerConnectionListener {
                 DebugSourceImpl.PLAYER_CONNECTION,
                 "Last server type for player " + username + " is " + lastServerType
         );
-        if (proxyPlayer.isTeleportToLobby()) {
+        if (proxyPlayer.teleportToLobbyOnJoin()) {
             lastServerType = ProtocolServerType.LOBBY;
             DEBUG_LOGGER.info(
                     DebugSourceImpl.PLAYER_CONNECTION,

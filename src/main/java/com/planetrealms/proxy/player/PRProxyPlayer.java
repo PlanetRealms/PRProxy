@@ -30,10 +30,9 @@ public class PRProxyPlayer {
     }
 
     /**
-     * FIXME get a better name for this method
-     * @return Whether we should teleport this player to lobby on join
+     * @return True if we should teleport this player to lobby on join
      */
-    public boolean isTeleportToLobby() {
+    public boolean teleportToLobbyOnJoin() {
         if (this.lastServerType == null
                 || this.lastServerType != ProtocolServerType.PLANETS
                 || this.planetId == null)
