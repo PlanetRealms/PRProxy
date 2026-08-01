@@ -16,10 +16,10 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 public class AdminPRVCommand extends VelocityUsageCommandTree {
 
     public AdminPRVCommand() {
-        super("adminPRv");
+        super("adminprv");
 
 
-        this.withPermission("pr.admin.command.adminPR")
+        this.withPermission("pr.admin.command.adminpr")
                 .then(new LiteralArgument("reload")
                         .executes((sender, args) -> {
                             INSTANCE.getRegisteredConfigs().values().forEach(ConfigPropertyClass::reload);
