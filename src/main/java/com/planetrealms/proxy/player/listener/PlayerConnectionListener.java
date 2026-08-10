@@ -79,7 +79,7 @@ public class PlayerConnectionListener {
         // This handles a strict sequence.
         // 1. Release Player from Previous Server (skipped if no previous server is found)
         // 2. Load Player Data
-        // 3. Load Planet Data
+        // 3. Load Planet Data and make sure a planet server is hosting it
         // 4. Continue Login
         // This guarantees all data is loaded.
         this.handleSourceRelease(player, initialJoin)
