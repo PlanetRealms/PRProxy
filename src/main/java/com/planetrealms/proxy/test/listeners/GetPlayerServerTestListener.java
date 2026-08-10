@@ -13,7 +13,7 @@ public final class GetPlayerServerTestListener implements RPCEventSubscriber<Get
 
     @Override
     public @NotNull CompletableFuture<RPCResponse<?>> onEvent(@NotNull GetPlayerServerEvent event) {
-        final var result = PRProxy.INSTANCE.getProxy().getPlayer(event.getPlayerName())
+        final var result = PRProxy.INSTANCE.getServer().getPlayer(event.getPlayerName())
                 .flatMap(Player::getCurrentServer)
                 .map(connection -> connection.getServerInfo().getName())
                 .orElse(null);

@@ -91,7 +91,7 @@ public class ProxyPlanetManager extends DataMapManager<String, Set<ProtocolPlane
             for (UUID partner : planetData.planetMembers()) {
                 if (partner.equals(playerId)) continue;
 
-                final Player partnerPlayer = INSTANCE.getProxy().getPlayer(partner)
+                final Player partnerPlayer = INSTANCE.getServer().getPlayer(partner)
                         .orElse(null);
                 if (partnerPlayer == null) continue;
 

@@ -66,7 +66,7 @@ public class PRProxy implements PRProtocolPlatform {
 
     private ProxyTestInfrastructure proxyTestInfrastructure;
     private final String serverId;
-    private final ProxyServer proxy;
+    private final ProxyServer server;
     private final Path dataDir;
     private final Logger logger;
     private final EventRegistry<ProtocolEvent> localEventRegistry = new SimpleEventRegistry<>(ProtocolEvent.class);
@@ -90,8 +90,8 @@ public class PRProxy implements PRProtocolPlatform {
     private ProxyTradeManager proxyTradeManager;
 
     @Inject
-    public PRProxy(ProxyServer proxy, @DataDirectory Path dataDir, Logger logger) {
-        this.proxy = proxy;
+    public PRProxy(ProxyServer server, @DataDirectory Path dataDir, Logger logger) {
+        this.server = server;
         this.dataDir = dataDir;
         this.logger = logger;
         this.serverId = PRProtocol.PROXY_SEVER_ID;
@@ -104,7 +104,7 @@ public class PRProxy implements PRProtocolPlatform {
                 serverId,
                 ProtocolServerType.PROXY
         ));
-        CommandAPI.onLoad(new CommandAPIVelocityConfig(proxy, this));
+        CommandAPI.onLoad(new CommandAPIVelocityConfig(server, this));
     }
 
     @Subscribe
@@ -166,7 +166,7 @@ public class PRProxy implements PRProtocolPlatform {
                 RabbitMQ.PASSWORD.get(),
                 RabbitMQ.HOST.get(),
                 RabbitMQ.PORT.get(),
-                () -> proxy.shutdown(Component.text("Lost connection to message broker"))
+                () -> server.shutdown(Component.text("Lost connection to message broker"))
         );
 
         this.rabbitManager.initializeConnection();
@@ -226,7 +226,7 @@ public class PRProxy implements PRProtocolPlatform {
 
     @Override
     public void registerListener(@NotNull Object o) {
-        this.proxy.getEventManager().register(this, o);
+        this.server.getEventManager().register(this, o);
         this.listeners.add(o);
     }
 

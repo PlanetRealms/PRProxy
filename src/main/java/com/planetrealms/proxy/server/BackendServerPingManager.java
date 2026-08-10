@@ -34,7 +34,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 public class BackendServerPingManager extends DataMapManager<String, CompletableFuture<Boolean>> {
 
     public void startTask() {
-        INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, this::sendPing)
+        INSTANCE.getServer().getScheduler().buildTask(INSTANCE, this::sendPing)
                 .repeat(KeepAlive.INTERVAL.get(), TimeUnit.MILLISECONDS)
                 .schedule();
     }
@@ -78,7 +78,7 @@ public class BackendServerPingManager extends DataMapManager<String, Completable
 
         final int timeoutMillis = KeepAlive.TIMEOUT.get();
 
-        final ScheduledTask scheduledTask = INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, () -> {
+        final ScheduledTask scheduledTask = INSTANCE.getServer().getScheduler().buildTask(INSTANCE, () -> {
                     for (CompletableFuture<Boolean> future : this.getValues()) {
                         if (!future.isDone()) {
                             // Mark timeout

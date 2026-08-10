@@ -34,7 +34,7 @@ public class PlayerConnectionListener {
     private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
     private final PRProxyPlayerManager proxyPlayerManager = INSTANCE.getProxyPlayerManager();
     private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();
-    private final Scheduler scheduler = INSTANCE.getProxy().getScheduler();
+    private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
 
     @Subscribe
     public void onPlayerLogin(LoginEvent event, Continuation continuation) {

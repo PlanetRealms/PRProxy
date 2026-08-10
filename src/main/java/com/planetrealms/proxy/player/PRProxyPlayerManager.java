@@ -40,7 +40,7 @@ public class PRProxyPlayerManager extends MongoDataMapManager<UUID, PRProxyPlaye
 
     @Override
     public void scheduleSaving(@NotNull Runnable saveAction) {
-        INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, () ->
+        INSTANCE.getServer().getScheduler().buildTask(INSTANCE, () ->
                         this.getValues().forEach(this::saveValue)
                 )
                 .delay(30, TimeUnit.SECONDS)

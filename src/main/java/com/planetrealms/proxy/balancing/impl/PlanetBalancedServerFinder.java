@@ -24,7 +24,7 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder {
         if (planetId != null) {
             final String possibleServerName = INSTANCE.getProxyPlanetManager().getServerByPlanetId(planetId);
             if (possibleServerName != null) {
-                final RegisteredServer possibleServer = INSTANCE.getProxy().getServer(possibleServerName).orElseThrow();
+                final RegisteredServer possibleServer = INSTANCE.getServer().getServer(possibleServerName).orElseThrow();
 
                 DEBUG_LOGGER.debug(
                         DebugSourceImpl.PLANET_BALANCING,
@@ -58,7 +58,7 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder {
     }
 
     private @NotNull TemporaryServerInfo createTemporaryServerInfo(@NotNull String serverId) {
-        final RegisteredServer server = INSTANCE.getProxy().getServer(serverId)
+        final RegisteredServer server = INSTANCE.getServer().getServer(serverId)
                 .orElseThrow();
 
         final double playerScore = server

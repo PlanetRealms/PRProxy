@@ -101,7 +101,7 @@ public class LobbyBalancedServerFinder implements BalancedServerFinder {
     record TemporaryServerInfo(@NotNull RegisteredServer server, int players) {
 
         public static TemporaryServerInfo create(@NotNull String serverId) {
-            final RegisteredServer server = INSTANCE.getProxy().getServer(serverId)
+            final RegisteredServer server = INSTANCE.getServer().getServer(serverId)
                     .orElseThrow();
 
             final int players = server

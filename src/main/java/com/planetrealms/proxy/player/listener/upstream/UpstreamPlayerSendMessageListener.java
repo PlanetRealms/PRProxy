@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
 
 @PRRemoteListener(UpstreamPlayerSendMessageEvent.class)
 public class UpstreamPlayerSendMessageListener implements ProtocolEventSubscriber<UpstreamPlayerSendMessageEvent> {
-    private final ProxyServer proxyServer = PRProxy.INSTANCE.getProxy();
+    private final ProxyServer proxyServer = PRProxy.INSTANCE.getServer();
 
     @Override
     public void onEventInternal(@NotNull UpstreamPlayerSendMessageEvent event) {

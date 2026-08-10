@@ -13,10 +13,10 @@ public class UpstreamPlayerDirectConnectServerListener implements ProtocolEventS
 
     @Override
     public void onEventInternal(@NotNull UpstreamPlayerDirectConnectServerEvent event) {
-        final RegisteredServer server = INSTANCE.getProxy().getServer(event.getServerName()).orElse(null);
+        final RegisteredServer server = INSTANCE.getServer().getServer(event.getServerName()).orElse(null);
         if (server == null) return;
 
-        INSTANCE.getProxy().getPlayer(event.getPlayerId()).ifPresent(player ->
+        INSTANCE.getServer().getPlayer(event.getPlayerId()).ifPresent(player ->
                 player.createConnectionRequest(server).fireAndForget()
         );
     }

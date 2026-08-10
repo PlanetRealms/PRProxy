@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
 
 @PRRemoteListener(UpstreamPlayerPlaySoundEvent.class)
 public class UpstreamPlayerPlaySoundListener implements ProtocolEventSubscriber<UpstreamPlayerPlaySoundEvent> {
-    private final ProxyServer proxyServer = PRProxy.INSTANCE.getProxy();
+    private final ProxyServer proxyServer = PRProxy.INSTANCE.getServer();
 
     @Override
     public void onEventInternal(@NotNull UpstreamPlayerPlaySoundEvent event) {

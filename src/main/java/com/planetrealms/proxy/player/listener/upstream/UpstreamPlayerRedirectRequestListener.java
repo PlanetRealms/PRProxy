@@ -23,7 +23,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 @PRRemoteListener(UpstreamPlayerRedirectRequestEvent.class)
 public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSubscriber<UpstreamPlayerRedirectRequestEvent> {
-    private final ProxyServer proxy = INSTANCE.getProxy();
+    private final ProxyServer proxy = INSTANCE.getServer();
     private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
     private final PRProxyPlayerManager playerManager = INSTANCE.getProxyPlayerManager();
 

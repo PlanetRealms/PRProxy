@@ -11,7 +11,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 @PRRemoteListener(UpstreamPlayerBroadcastEvent.class)
 public class UpstreamPlayerBroadcastListener implements ProtocolEventSubscriber<UpstreamPlayerBroadcastEvent> {
-    private final ProxyServer server = INSTANCE.getProxy();
+    private final ProxyServer server = INSTANCE.getServer();
 
     @Override
     public void onEventInternal(@NotNull UpstreamPlayerBroadcastEvent event) {

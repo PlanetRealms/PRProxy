@@ -29,7 +29,7 @@ public class ProxyTradeInfo {
     public void attemptStartCountdown() {
         if (this.playerStatus.values().stream().allMatch(status -> status)) {
             this.countdown = 5;
-            this.countdownTask = INSTANCE.getProxy().getScheduler().buildTask(INSTANCE, task -> {
+            this.countdownTask = INSTANCE.getServer().getScheduler().buildTask(INSTANCE, task -> {
                         this.countdown--;
                         if (this.countdown <= 0) {
                             task.cancel();
