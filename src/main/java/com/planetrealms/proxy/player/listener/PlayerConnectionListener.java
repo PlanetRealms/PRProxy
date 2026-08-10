@@ -168,8 +168,12 @@ public class PlayerConnectionListener {
         String serverId = this.proxyPlanetManager.getServerByPlanetId(planetId);
         if (serverId == null) {
             final Optional<RegisteredServer> bestServer = this.backendServerManager.findBestServer(proxyPlayer, ProtocolServerType.PLANETS);
-            if (bestServer.isPresent())
-                serverId = bestServer.get().getServerInfo().getName();
+            if (bestServer.isEmpty())
+                return CompletableFuture.failedFuture(
+                        new RuntimeException("No planet server available to load planet " + planetId + " for player " + proxyPlayer.getPlayerId())
+                );
+            
+            serverId = bestServer.get().getServerInfo().getName();
         }
 
         if (serverId == null)
