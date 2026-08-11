@@ -1,0 +1,84 @@
+package com.planetrealms.proxy.connection;
+
+import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.server.ProtocolServerType;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
+
+public class ServerQueue {
+    private final Map<ProtocolServerType, List<QueuedPlayer>> queues = new ConcurrentHashMap<>();
+
+    public void add(@NotNull QueuedPlayer player) {
+        if (player.priority().bypassesQueue()) return;
+        List<QueuedPlayer> queue = queues.computeIfAbsent(player.targetType(), ignored -> new ArrayList<>());
+        synchronized (queue) {
+            queue.removeIf(entry -> entry.playerId().equals(player.playerId()));
+            queue.add(player);
+            queue.sort(Comparator
+                    .comparingInt((QueuedPlayer entry) -> entry.priority().getWeight()).reversed()
+                    .thenComparingLong(QueuedPlayer::queuedAt));
+        }
+        DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
+                "Queued player " + player.playerId() + " for " + player.targetType()
+                        + " with priority " + player.priority() + ", position " + position(player.playerId(), player.targetType()));
+    }
+
+    public void remove(@NotNull UUID playerId) {
+        queues.values().forEach(queue -> {
+            synchronized (queue) {
+                queue.removeIf(entry -> entry.playerId().equals(playerId));
+            }
+        });
+    }
+
+    public boolean contains(@NotNull UUID playerId) {
+        return queues.values().stream().anyMatch(queue -> {
+            synchronized (queue) {
+                return queue.stream().anyMatch(entry -> entry.playerId().equals(playerId));
+            }
+        });
+    }
+
+    public int position(@NotNull UUID playerId, @NotNull ProtocolServerType type) {
+        List<QueuedPlayer> queue = queues.get(type);
+        if (queue == null) return -1;
+        synchronized (queue) {
+            for (int i = 0; i < queue.size(); i++)
+                if (queue.get(i).playerId().equals(playerId)) return i + 1;
+        }
+        return -1;
+    }
+
+    public Optional<QueuedPlayer> peek(@NotNull ProtocolServerType type) {
+        List<QueuedPlayer> queue = queues.get(type);
+        if (queue == null) return Optional.empty();
+        synchronized (queue) {
+            return queue.isEmpty() ? Optional.empty() : Optional.of(queue.getFirst());
+        }
+    }
+
+    @Unmodifiable
+    public List<QueuedPlayer> snapshot(@NotNull ProtocolServerType type) {
+        List<QueuedPlayer> queue = queues.get(type);
+        if (queue == null) return List.of();
+        synchronized (queue) {
+            return List.copyOf(queue);
+        }
+    }
+
+    @Unmodifiable
+    public Map<ProtocolServerType, List<QueuedPlayer>> snapshotAll() {
+        Map<ProtocolServerType, List<QueuedPlayer>> snapshot = new HashMap<>();
+        queues.forEach((type, queue) -> {
+            synchronized (queue) {
+                snapshot.put(type, List.copyOf(queue));
+            }
+        });
+        return Collections.unmodifiableMap(snapshot);
+    }
+}

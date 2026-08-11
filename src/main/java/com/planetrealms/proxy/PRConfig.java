@@ -50,8 +50,6 @@ public class PRConfig extends ConfigPropertyClass {
 
     public static class JoinRate {
         public static final ConfigProperty<Integer> TIME_WINDOW = new ConfigProperty<>(Integer.class, "join-rate", "time-window");
-        public static final ConfigProperty<Float> HIGH_ACTIVITY_THRESHOLD = new ConfigProperty<>(Float.class, "join-rate", "high-activity-threshold");
-        public static final ConfigProperty<Integer> MAX_PLAYERS = new ConfigProperty<>(Integer.class, "join-rate", "max-players");
     }
 
     public static class KeepAlive {
@@ -62,5 +60,11 @@ public class PRConfig extends ConfigPropertyClass {
     public static class PlanetBalance {
         public static final ConfigProperty<Float> PLANET_FACTOR = new ConfigProperty<>(Float.class, "planet-balance", "planet-factor");
         public static final ConfigProperty<Float> PLAYER_FACTOR = new ConfigProperty<>(Float.class, "planet-balance", "player-factor");
+    }
+
+    public static class LobbyBalance {
+        public static final ConfigProperty<Integer> SOFT_CAP = new ConfigProperty<>(Integer.class, "lobby-balance", "soft-cap");
+        public static final ConfigProperty<Integer> HARD_CAP = new ConfigProperty<>(Integer.class, "lobby-balance", "hard-cap");
+        public static final ConfigProperty<Integer> SEEDING_TARGET = new ConfigProperty<>(Integer.class, "lobby-balance", "seeding-target");
     }
 }

@@ -11,70 +11,68 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
-import static com.planetrealms.proxy.PRProxy.INSTANCE;
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
+import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 public class PlanetBalancedServerFinder implements BalancedServerFinder {
 
     @Override
-    public @Nullable RegisteredServer findServer(@NotNull PRProxyPlayer player, @NotNull List<@NotNull ProtocolServerData> servers) {
-        final UUID playerId = player.getPlayerId();
-        final UUID planetId = player.getPlanetId();
-
+    public @Nullable RegisteredServer findServer(
+            @NotNull PRProxyPlayer player,
+            @NotNull List<@NotNull ProtocolServerData> servers
+    ) {
+        UUID planetId = player.getPlanetId();
         if (planetId != null) {
-            final String possibleServerName = INSTANCE.getProxyPlanetManager().getServerByPlanetId(planetId);
-            if (possibleServerName != null) {
-                final RegisteredServer possibleServer = INSTANCE.getServer().getServer(possibleServerName).orElseThrow();
-
-                DEBUG_LOGGER.debug(
-                        DebugSourceImpl.PLANET_BALANCING,
-                        "Sending player " + playerId + " to server " + possibleServerName + " (planet already loaded)"
-                );
-
-                return possibleServer;
+            String serverId = INSTANCE.getProxyPlanetManager().getServerByPlanetId(planetId);
+            if (serverId != null) {
+                Optional<RegisteredServer> affinityServer = INSTANCE.getServer().getServer(serverId);
+                if (affinityServer.isPresent()) {
+                    DEBUG_LOGGER.info(DebugSourceImpl.PLANET_BALANCING,
+                            "Using planet affinity for player " + player.getPlayerId()
+                                    + ": planet=" + planetId + ", server=" + serverId);
+                    return affinityServer.get();
+                }
+                DEBUG_LOGGER.info(DebugSourceImpl.PLANET_BALANCING,
+                        "Planet affinity points to unregistered server " + serverId);
             }
         }
 
-        final List<TemporaryServerInfo> serverInfos = servers
-                .stream()
-                .map(serverData -> this.createTemporaryServerInfo(serverData.serverId()))
-                .sorted(Comparator.comparingDouble(TemporaryServerInfo::score))
-                .toList();
+        TemporaryServerInfo selected = servers.stream()
+                .map(data -> create(data.serverId()))
+                .flatMap(Optional::stream)
+                .min(Comparator.comparingDouble(TemporaryServerInfo::score))
+                .orElse(null);
 
-        if (serverInfos.isEmpty()) {
-            DEBUG_LOGGER.error(
-                    DebugSourceImpl.PLANET_BALANCING,
-                    "No suitable server found for player " + playerId
-            );
+        if (selected == null) {
+            DEBUG_LOGGER.info(DebugSourceImpl.PLANET_BALANCING,
+                    "No usable planet server found for player " + player.getPlayerId());
             return null;
         }
 
-        final RegisteredServer server = serverInfos.getFirst().server();
-        DEBUG_LOGGER.debug(
-                DebugSourceImpl.PLANET_BALANCING,
-                "Sending player " + playerId + " to server " + server.getServerInfo().getName()
-        );
-        return server;
+        DEBUG_LOGGER.info(DebugSourceImpl.PLANET_BALANCING,
+                "Selected planet server " + selected.server().getServerInfo().getName()
+                        + " for player " + player.getPlayerId()
+                        + ", score=" + selected.score());
+        return selected.server();
     }
 
-    private @NotNull TemporaryServerInfo createTemporaryServerInfo(@NotNull String serverId) {
-        final RegisteredServer server = INSTANCE.getServer().getServer(serverId)
-                .orElseThrow();
+    private Optional<TemporaryServerInfo> create(@NotNull String serverId) {
+        Optional<RegisteredServer> registered = INSTANCE.getServer().getServer(serverId);
+        if (registered.isEmpty()) return Optional.empty();
 
-        final double playerScore = server
-                .getPlayersConnected()
-                .size() * PlanetBalance.PLAYER_FACTOR.get();
-
-        final double planetScore = INSTANCE.getProxyPlanetManager()
+        RegisteredServer server = registered.get();
+        int players = server.getPlayersConnected().size();
+        int planets = INSTANCE.getProxyPlanetManager()
                 .getOrDefault(serverId, Set::of)
-                .size() * PlanetBalance.PLANET_FACTOR.get();
+                .size();
 
-        return new TemporaryServerInfo(
-                server,
-                playerScore + planetScore
-        );
+        double score = players * PlanetBalance.PLAYER_FACTOR.get()
+                + planets * PlanetBalance.PLANET_FACTOR.get();
+        return Optional.of(new TemporaryServerInfo(server, score));
     }
 
-    record TemporaryServerInfo(@NotNull RegisteredServer server, double score) {
-    }
+    private record TemporaryServerInfo(
+            @NotNull RegisteredServer server,
+            double score
+    ) {}
 }

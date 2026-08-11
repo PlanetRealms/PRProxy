@@ -1,5 +1,6 @@
 package com.planetrealms.proxy.player.listener;
 
+import com.planetrealms.proxy.connection.*;
 import com.velocitypowered.api.event.Continuation;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
@@ -19,8 +20,6 @@ import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
 import com.planetrealms.proxy.server.BackendServerManager;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -35,6 +34,8 @@ public class PlayerConnectionListener {
     private final PRProxyPlayerManager proxyPlayerManager = INSTANCE.getProxyPlayerManager();
     private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();
     private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
+    private final ConnectionRouter connectionRouter = INSTANCE.getConnectionRouter();
+    private final QueuePriorityResolver queuePriorityResolver = INSTANCE.getQueuePriorityResolver();
 
     @Subscribe
     public void onPlayerLogin(LoginEvent event, Continuation continuation) {
@@ -71,9 +72,31 @@ public class PlayerConnectionListener {
         final PRProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
 
         final String targetServer = event.getOriginalServer().getServerInfo().getName();
-        if (targetServer == null) return;
 
-        proxyPlayer.setLastServerType(this.backendServerManager.get(targetServer).serverType());
+        if (targetServer.equalsIgnoreCase("limbo")) {
+            DEBUG_LOGGER.info(
+                    DebugSourceImpl.QUEUE,
+                    "Player " + event.getPlayer().getUniqueId() + " entered Limbo"
+            );
+            new QueueStatusRenderer().showEnteredLimbo(player);
+            continuation.resume();
+            return;
+        }
+        
+        var serverData = backendServerManager.get(targetServer);
+        if (serverData == null) {
+            DEBUG_LOGGER.error(
+                    DebugSourceImpl.PLAYER_CONNECTION,
+                    "No backend metadata for target server " + targetServer
+                            + " on connect for " + event.getPlayer().getUsername()
+            );
+            event.setResult(ServerPreConnectEvent.ServerResult.denied());
+            continuation.resume();
+            return;
+        }
+
+        final ProtocolServerType serverType = serverData.serverType();
+        proxyPlayer.setLastServerType(serverType);
 
         final boolean initialJoin = previousServer == null;
         // This handles a strict sequence.
@@ -130,10 +153,14 @@ public class PlayerConnectionListener {
                             "Failed to load player data for " + player.getUsername() + ". Continuing connection."
                     );
                     event.setResult(ServerPreConnectEvent.ServerResult.denied());
-                    continuation.resumeWithException(ex);
-                    player.disconnect(
-                            Component.text("Internal failure. Please try again later.")
-                                    .color(NamedTextColor.RED)
+                    continuation.resume();
+                    DEBUG_LOGGER.info(
+                            DebugSourceImpl.QUEUE,
+                            "Gameplay/planet loading failed for " + player.getUniqueId()
+                                    + "; keeping player queued and in Limbo"
+                    );
+                    INSTANCE.getQueueReleaseTask().requestRelease(
+                            "gameplay connection failed for " + player.getUniqueId()
                     );
                     return null;
                 });
@@ -193,11 +220,14 @@ public class PlayerConnectionListener {
 
     @Subscribe
     public void onChooseInitial(PlayerChooseInitialServerEvent event) {
-        DEBUG_LOGGER.info(DebugSourceImpl.PLAYER_CONNECTION, "Handling choose initial server event for " + event.getPlayer().getUsername());
-        final Player player = event.getPlayer();
-        final String username = player.getUsername();
+        DEBUG_LOGGER.info(DebugSourceImpl.PLAYER_CONNECTION,
+                "Handling choose initial server event for " + event.getPlayer().getUsername());
 
-        final PRProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(player);
+        Player player = event.getPlayer();
+        UUID playerId = player.getUniqueId();
+        String username = player.getUsername();
+
+        PRProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
         if (proxyPlayer == null) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.PLAYER_DATA,
@@ -206,26 +236,55 @@ public class PlayerConnectionListener {
             return;
         }
 
-        ProtocolServerType lastServerType = proxyPlayer.getLastServerType();
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.PLAYER_CONNECTION,
-                "Last server type for player " + username + " is " + lastServerType
-        );
-        if (proxyPlayer.teleportToLobbyOnJoin()) {
-            lastServerType = ProtocolServerType.LOBBY;
+        ProtocolServerType targetType = proxyPlayer.getLastServerType();
+        if (targetType == null
+                || targetType == ProtocolServerType.PROXY
+                || targetType == ProtocolServerType.LIMBO) {
+            targetType = ProtocolServerType.LOBBY;
             DEBUG_LOGGER.info(
                     DebugSourceImpl.PLAYER_CONNECTION,
-                    "Player " + username + " is set to teleport to lobby. Overriding last server type to LOBBY."
+                    "Player " + username + " has no valid last server type; defaulting to LOBBY."
             );
         }
 
-        final Optional<RegisteredServer> server = this.backendServerManager.findBestServer(proxyPlayer, lastServerType);
+        if (proxyPlayer.teleportToLobbyOnJoin()) {
+            targetType = ProtocolServerType.LOBBY;
+            DEBUG_LOGGER.info(
+                    DebugSourceImpl.PLAYER_CONNECTION,
+                    "Player " + username + " is set to teleport to lobby. Overriding target to LOBBY."
+            );
+        }
+
+        QueuePriority priority = queuePriorityResolver.resolve(proxyPlayer);
+
+        Optional<RegisteredServer> target = connectionRouter.chooseInitialServer(
+                proxyPlayer,
+                targetType
+        );
+
+        if (target.isPresent() && !target.get().getServerInfo().getName().equalsIgnoreCase("limbo")) {
+            DEBUG_LOGGER.info(
+                    DebugSourceImpl.PLAYER_CONNECTION,
+                    "Choosing initial server for player " + username + ": "
+                            + target.get().getServerInfo().getName()
+            );
+            event.setInitialServer(target.get());
+            return;
+        }
+
+        // No gameplay server available: queue the player and send to Limbo
+        connectionRouter.queue(proxyPlayer, targetType, priority);
+
+        Optional<RegisteredServer> limbo = backendServerManager
+                .findBestServer(proxyPlayer, ProtocolServerType.LIMBO);
+
         DEBUG_LOGGER.info(
                 DebugSourceImpl.PLAYER_CONNECTION,
-                "Choosing initial server for player " + username + ": " +
-                        server.map(s -> s.getServerInfo().getName()).orElse("NONE")
+                "No initial gameplay server for " + username
+                        + "; sending to Limbo and queuing for " + targetType
         );
-        event.setInitialServer(server.orElse(null));
+
+        event.setInitialServer(limbo.orElse(null));
     }
 
     @Subscribe

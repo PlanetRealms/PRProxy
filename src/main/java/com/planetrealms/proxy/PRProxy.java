@@ -2,6 +2,8 @@ package com.planetrealms.proxy;
 
 import com.google.gson.Gson;
 import com.google.inject.Inject;
+import com.planetrealms.proxy.balancing.impl.SocialServerStateManager;
+import com.planetrealms.proxy.connection.*;
 import com.planetrealms.proxy.test.ProxyTestInfrastructure;
 import com.rabbitmq.client.Channel;
 import com.velocitypowered.api.event.Subscribe;
@@ -75,6 +77,11 @@ public class PRProxy implements PRProtocolPlatform {
     private final ProxyPlanetManager proxyPlanetManager = new ProxyPlanetManager();
     private final BackendServerManager backendServerManager = new BackendServerManager();
     private final BackendServerPingManager backendServerPingManager = new BackendServerPingManager();
+    private final ServerQueue serverQueue = new ServerQueue();
+    private final QueueReleaseTask queueReleaseTask;
+    private final ConnectionRouter connectionRouter;
+    private final QueuePriorityResolver queuePriorityResolver = new DefaultQueuePriorityResolver();
+    private final SocialServerStateManager socialServerStateManager = new SocialServerStateManager();
     // private final Logger logger;
     private final GsonFactory gsonFactory = new GsonFactory();
     private Gson gson;
@@ -105,6 +112,9 @@ public class PRProxy implements PRProtocolPlatform {
                 ProtocolServerType.PROXY
         ));
         CommandAPI.onLoad(new CommandAPIVelocityConfig(server, this));
+        
+        this.queueReleaseTask = new QueueReleaseTask(this.serverQueue);
+        this.connectionRouter = new ConnectionRouter(this.serverQueue);
     }
 
     @Subscribe
@@ -222,6 +232,7 @@ public class PRProxy implements PRProtocolPlatform {
 
     private void startTasks() {
         this.backendServerPingManager.startTask();
+        this.queueReleaseTask.start();
     }
 
     @Override
