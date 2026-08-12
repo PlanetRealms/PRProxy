@@ -6,7 +6,7 @@ import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.protocol.event.server.DownstreamServerPingEvent;
 import com.planetrealms.proxy.PRConfig.KeepAlive;
 import com.planetrealms.proxy.ProtocolEventBusType;
-import com.planetrealms.proxy.connection.QueueReleaseTask;
+import com.planetrealms.proxy.connection.queue.QueueReleaseTask;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;

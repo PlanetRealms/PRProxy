@@ -1,4 +1,4 @@
-package com.planetrealms.proxy.connection;
+package com.planetrealms.proxy.connection.queue;
 
 import com.planetrealms.protocol.server.ProtocolServerType;
 import org.jetbrains.annotations.NotNull;

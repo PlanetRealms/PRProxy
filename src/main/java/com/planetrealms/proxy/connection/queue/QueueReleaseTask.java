@@ -1,4 +1,4 @@
-package com.planetrealms.proxy.connection;
+package com.planetrealms.proxy.connection.queue;
 
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
@@ -6,6 +6,7 @@ import com.velocitypowered.api.scheduler.ScheduledTask;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.BackendServerManager;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
@@ -15,26 +16,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
+@RequiredArgsConstructor
 public class QueueReleaseTask {
-
     private final ServerQueue queue;
-    private final BackendServerManager backend =
-            INSTANCE.getBackendServerManager();
-
-    private final QueueStatusRenderer statusRenderer =
-            new QueueStatusRenderer();
-
-    private final AtomicBoolean scheduled =
-            new AtomicBoolean();
-
-    private ScheduledTask safetyTask;
-
-    public QueueReleaseTask(@NotNull ServerQueue queue) {
-        this.queue = queue;
-    }
+    private final BackendServerManager backend = INSTANCE.getBackendServerManager();
+    private final QueueStatusRenderer statusRenderer = new QueueStatusRenderer();
+    private final AtomicBoolean scheduled = new AtomicBoolean();
+    private final QueueReleaseActivityTracker activity = new QueueReleaseActivityTracker();
 
     public void start() {
-        this.safetyTask = INSTANCE.getServer()
+        INSTANCE.getServer()
                 .getScheduler()
                 .buildTask(
                         INSTANCE,
@@ -163,7 +154,8 @@ public class QueueReleaseTask {
                         entry.playerId(),
                         entry.targetType()
                 ),
-                QueueStatus.CONNECTING
+                QueueStatus.CONNECTING,
+                activity
         );
 
         /*
@@ -177,6 +169,7 @@ public class QueueReleaseTask {
                 .connectWithIndication()
                 .thenAccept(success -> {
                     if (success) {
+                        activity.recordRelease();
                         queue.remove(entry.playerId());
 
                         DEBUG_LOGGER.info(
@@ -184,22 +177,9 @@ public class QueueReleaseTask {
                                 "Successfully released queued player "
                                         + entry.playerId()
                         );
-
-                        /*
-                         * The next periodic release check will evaluate the
-                         * current server populations again.
-                         */
-                        return;
+                    } else {
+                        updateStatus(online, entry);
                     }
-
-                    DEBUG_LOGGER.info(
-                            DebugSourceImpl.QUEUE,
-                            "Connection failed for queued player "
-                                    + entry.playerId()
-                                    + "; player remains queued"
-                    );
-
-                    updateStatus(online, entry);
                 })
                 .exceptionally(error -> {
                     DEBUG_LOGGER.error(
@@ -218,16 +198,15 @@ public class QueueReleaseTask {
             @NotNull Player player,
             @NotNull QueuedPlayer entry
     ) {
-        int position = queue.position(
-                entry.playerId(),
-                entry.targetType()
-        );
-
         statusRenderer.update(
                 player,
                 entry,
-                position,
-                QueueStatus.WAITING_FOR_CAPACITY
+                queue.position(
+                        entry.playerId(),
+                        entry.targetType()
+                ),
+                QueueStatus.WAITING_FOR_CAPACITY,
+                activity
         );
     }
 }

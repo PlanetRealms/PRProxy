@@ -1,6 +1,9 @@
 package com.planetrealms.proxy.player.listener;
 
 import com.planetrealms.proxy.connection.*;
+import com.planetrealms.proxy.connection.queue.QueuePriority;
+import com.planetrealms.proxy.connection.queue.QueuePriorityResolver;
+import com.planetrealms.proxy.connection.queue.QueueStatusRenderer;
 import com.velocitypowered.api.event.Continuation;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;

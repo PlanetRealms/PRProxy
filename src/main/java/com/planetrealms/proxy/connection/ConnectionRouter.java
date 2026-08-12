@@ -1,10 +1,12 @@
 package com.planetrealms.proxy.connection;
 
+import com.planetrealms.proxy.connection.queue.QueuePriority;
+import com.planetrealms.proxy.connection.queue.QueuedPlayer;
+import com.planetrealms.proxy.connection.queue.ServerQueue;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.protocol.server.ProtocolServerType;
-import com.planetrealms.proxy.PRConfig.SocialBalance;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.BackendServerManager;
 import org.jetbrains.annotations.NotNull;

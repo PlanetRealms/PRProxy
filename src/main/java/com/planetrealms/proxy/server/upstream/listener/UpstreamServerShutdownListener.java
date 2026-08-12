@@ -4,7 +4,7 @@ import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.protocol.event.ProtocolEventSubscriber;
 import com.planetrealms.protocol.event.server.UpstreamServerShutdownEvent;
 import com.planetrealms.protocol.annotation.PRRemoteListener;
-import com.planetrealms.proxy.connection.QueueReleaseTask;
+import com.planetrealms.proxy.connection.queue.QueueReleaseTask;
 import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.server.BackendServerManager;
 import com.planetrealms.proxy.trade.ProxyTradeManager;
