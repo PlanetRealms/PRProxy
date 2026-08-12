@@ -25,17 +25,6 @@ public class ConnectionRouter {
     public ConnectionRouter(@NotNull ServerQueue serverQueue) {
         this.serverQueue = serverQueue;
     }
-
-    /**
-     * Returns true only for a player entering the network for the first time.
-     */
-    public boolean mustQueueNetworkJoin(@NotNull QueuePriority priority) {
-        if (priority.bypassesQueue()) return false;
-
-        int onlinePlayers = backendServerManager.getActiveNetworkPlayerCount();
-        int softCap = SocialBalance.SOFT_CAP.get();
-        return onlinePlayers >= softCap;
-    }
     
     public @NotNull Optional<RegisteredServer> chooseInitialServer(
             @NotNull PRProxyPlayer player,

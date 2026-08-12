@@ -21,7 +21,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 /**
  * Selects a server using both load and social affinity.
- *
+ * <p>
  * This class does not queue players. Queueing is network admission control
  * and belongs in ConnectionRouter/PlayerConnectionListener.
  */
@@ -134,8 +134,7 @@ public class SocialBalancedServerFinder implements BalancedServerFinder {
     private boolean isBelowSoftCap(@NotNull String serverId) {
         return INSTANCE.getServer()
                 .getServer(serverId)
-                .map(server -> server.getPlayersConnected().size()
-                        < SocialBalance.SOFT_CAP.get())
+                .map(server -> server.getPlayersConnected().size() < SocialBalance.SOFT_CAP.get())
                 .orElse(false);
     }
 
@@ -160,8 +159,7 @@ public class SocialBalancedServerFinder implements BalancedServerFinder {
                 affinityProvider.planetMembersOnServer(player, server)
         );
 
-        double loadRatio = (double) players
-                / Math.max(1, SocialBalance.SOFT_CAP.get());
+        double loadRatio = (double) players / Math.max(1, SocialBalance.SOFT_CAP.get());
 
         double socialScore =
                 Math.log1p(friends)
