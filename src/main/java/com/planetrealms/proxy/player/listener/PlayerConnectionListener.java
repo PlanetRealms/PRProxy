@@ -223,68 +223,107 @@ public class PlayerConnectionListener {
 
     @Subscribe
     public void onChooseInitial(PlayerChooseInitialServerEvent event) {
-        DEBUG_LOGGER.info(DebugSourceImpl.PLAYER_CONNECTION,
-                "Handling choose initial server event for " + event.getPlayer().getUsername());
+        DEBUG_LOGGER.info(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Handling choose initial server event for "
+                        + event.getPlayer().getUsername()
+        );
 
         Player player = event.getPlayer();
         UUID playerId = player.getUniqueId();
         String username = player.getUsername();
 
-        PRProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
+        PRProxyPlayer proxyPlayer =
+                this.proxyPlayerManager.getFromCache(playerId);
+
         if (proxyPlayer == null) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.PLAYER_DATA,
-                    "Unable to find player data for " + username + ". Please report this error!"
+                    "Unable to find player data for "
+                            + username
+                            + ". Please report this error!"
             );
             return;
         }
 
-        ProtocolServerType targetType = proxyPlayer.getLastServerType();
+        ProtocolServerType targetType =
+                proxyPlayer.getLastServerType();
+
         if (targetType == null
                 || targetType == ProtocolServerType.PROXY
                 || targetType == ProtocolServerType.LIMBO) {
             targetType = ProtocolServerType.LOBBY;
+
             DEBUG_LOGGER.info(
                     DebugSourceImpl.PLAYER_CONNECTION,
-                    "Player " + username + " has no valid last server type; defaulting to LOBBY."
+                    "Player " + username
+                            + " has no valid last server type; "
+                            + "defaulting to LOBBY"
             );
         }
 
         if (proxyPlayer.teleportToLobbyOnJoin()) {
             targetType = ProtocolServerType.LOBBY;
+
             DEBUG_LOGGER.info(
                     DebugSourceImpl.PLAYER_CONNECTION,
-                    "Player " + username + " is set to teleport to lobby. Overriding target to LOBBY."
+                    "Player " + username
+                            + " is configured to teleport to LOBBY"
             );
         }
 
-        QueuePriority priority = queuePriorityResolver.resolve(proxyPlayer);
+        QueuePriority priority =
+                this.queuePriorityResolver.resolve(proxyPlayer);
 
-        Optional<RegisteredServer> target = connectionRouter.chooseInitialServer(
-                proxyPlayer,
-                targetType
-        );
+        /*
+         * This call uses findInitialServer(...).
+         *
+         * Therefore:
+         * - servers below their own soft-cap may be returned;
+         * - servers at or above their own soft-cap are ignored;
+         * - if every server is at or above its soft-cap, the result is empty.
+         */
+        Optional<RegisteredServer> target =
+                this.connectionRouter.chooseInitialServer(
+                        proxyPlayer,
+                        targetType
+                );
 
-        if (target.isPresent() && !target.get().getServerInfo().getName().equalsIgnoreCase("limbo")) {
+        if (target.isPresent()) {
             DEBUG_LOGGER.info(
                     DebugSourceImpl.PLAYER_CONNECTION,
-                    "Choosing initial server for player " + username + ": "
+                    "Choosing initial server for player "
+                            + username
+                            + ": "
                             + target.get().getServerInfo().getName()
             );
+
             event.setInitialServer(target.get());
             return;
         }
 
-        // No gameplay server available: queue the player and send to Limbo
-        connectionRouter.queue(proxyPlayer, targetType, priority);
+        /*
+         * No social backend is below its individual soft-cap.
+         * This is the only path that queues a new network join.
+         */
+        this.connectionRouter.queue(
+                proxyPlayer,
+                targetType,
+                priority
+        );
 
-        Optional<RegisteredServer> limbo = backendServerManager
-                .findBestServer(proxyPlayer, ProtocolServerType.LIMBO);
+        Optional<RegisteredServer> limbo =
+                this.backendServerManager.findBestServer(
+                        proxyPlayer,
+                        ProtocolServerType.LIMBO
+                );
 
         DEBUG_LOGGER.info(
-                DebugSourceImpl.PLAYER_CONNECTION,
-                "No initial gameplay server for " + username
-                        + "; sending to Limbo and queuing for " + targetType
+                DebugSourceImpl.QUEUE,
+                "All social servers are at or above their soft-cap "
+                        + "for " + username
+                        + "; sending player to Limbo and queueing "
+                        + "for " + targetType
         );
 
         event.setInitialServer(limbo.orElse(null));

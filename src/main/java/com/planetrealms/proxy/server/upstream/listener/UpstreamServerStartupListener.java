@@ -5,7 +5,7 @@ import com.planetrealms.protocol.event.ProtocolRPCEventSubscriber;
 import com.planetrealms.protocol.event.server.UpstreamServerStartupEvent;
 import com.planetrealms.protocol.annotation.PRRemoteListener;
 import com.planetrealms.protocol.server.ProtocolServerType;
-import com.planetrealms.proxy.balancing.impl.SocialServerStateManager;
+import com.planetrealms.proxy.balancing.impl.social.SocialServerStateManager;
 import com.planetrealms.proxy.connection.QueueReleaseTask;
 import com.planetrealms.proxy.server.BackendServerManager;
 import org.jetbrains.annotations.NotNull;

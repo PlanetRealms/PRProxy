@@ -62,6 +62,19 @@ public class ServerQueue {
         }
     }
 
+    public Optional<QueuedPlayer> peekAny() {
+        return queues.values().stream()
+                .flatMap(queue -> {
+                    synchronized (queue) {
+                        return List.copyOf(queue).stream();
+                    }
+                })
+                .min(Comparator
+                        .comparingInt((QueuedPlayer entry) -> entry.priority().getWeight())
+                        .reversed()
+                        .thenComparingLong(QueuedPlayer::queuedAt));
+    }
+
     @Unmodifiable
     public List<QueuedPlayer> snapshot(@NotNull ProtocolServerType type) {
         List<QueuedPlayer> queue = queues.get(type);

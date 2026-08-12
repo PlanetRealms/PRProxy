@@ -106,57 +106,32 @@ public class BackendServerManager extends DataMapManager<String, ProtocolServerD
         return INSTANCE.getServer().getServer(serverId);
     }
 
-    public @NotNull Optional<RegisteredServer> findBestServer(
+    public Optional<RegisteredServer> findBestServer(
             @NotNull PRProxyPlayer player,
             @NotNull ProtocolServerType serverType
     ) {
-        List<ProtocolServerData> candidates;
-        if (serverType == ProtocolServerType.LIMBO) {
-            candidates = INSTANCE.getServer().getServer("limbo")
-                    .map(_ -> List.of(new ProtocolServerData(
-                            "limbo",
-                            ProtocolServerType.LIMBO
-                    )))
-                    .orElse(Collections.emptyList());
-            if (candidates.isEmpty()) {
-                DEBUG_LOGGER.error(
-                        DebugSourceImpl.SERVER_ROUTING,
-                        "Limbo server not found for player " + player.getPlayerId()
-                );
-            }
-        } else {
-            candidates = getFilteredServers(serverType);
-        }
+        BackendServerType backendType = BackendServerType.getServerType(serverType);
+        BalancedServerFinder finder = backendType.getSorter();
+        
+        List<ProtocolServerData> servers = getFilteredServers(serverType);
 
-        DEBUG_LOGGER.info(DebugSourceImpl.SERVER_ROUTING,
-                "Finding available " + serverType + " server for "
-                        + player.getPlayerId() + "; candidates="
-                        + candidates.stream().map(ProtocolServerData::serverId).toList());
+        return Optional.ofNullable(
+                finder.findServer(player, servers)
+        );
+    }
 
-        if (candidates.isEmpty()) return Optional.empty();
-
+    public Optional<RegisteredServer> findBestInitialServer(
+            @NotNull PRProxyPlayer player,
+            @NotNull ProtocolServerType serverType
+    ) {
         BackendServerType backendType = BackendServerType.getServerType(serverType);
         BalancedServerFinder finder = backendType.getSorter();
 
-        if (finder == null) {
-            DEBUG_LOGGER.info(DebugSourceImpl.SERVER_ROUTING,
-                    "No sorter for " + serverType + "; returning first available server from candidates "
-                            + candidates.stream().map(ProtocolServerData::serverId).toList());
-            final Optional<RegisteredServer> firstAvailable = candidates.stream()
-                    .map(ProtocolServerData::serverId)
-                    .map(this::getRegisteredServer)
-                    .flatMap(Optional::stream)
-                    .findFirst();
+        List<ProtocolServerData> servers = getFilteredServers(serverType);
 
-            DEBUG_LOGGER.info(DebugSourceImpl.SERVER_ROUTING,
-                    "First available server for " + serverType + " is "
-                            + firstAvailable.map(RegisteredServer::getServerInfo)
-                            .map(info -> info.getName() + " (" + info.getAddress() + ")")
-                            .orElse("none"));
-            return firstAvailable;
-        }
-
-        return Optional.ofNullable(finder.findServer(player, candidates));
+        return Optional.ofNullable(
+                finder.findInitialServer(player, servers)
+        );
     }
 
     public synchronized @NotNull List<ProtocolServerData> getFilteredServers(
@@ -167,5 +142,15 @@ public class BackendServerManager extends DataMapManager<String, ProtocolServerD
                 .filter(data -> isAvailable(data.serverId()))
                 .filter(data -> INSTANCE.getServer().getServer(data.serverId()).isPresent())
                 .toList();
+    }
+
+    public int getActiveNetworkPlayerCount() {
+        return (int) INSTANCE.getServer().getAllPlayers().stream()
+                .filter(player -> player.getCurrentServer()
+                        .map(server -> !server.getServerInfo()
+                                .getName()
+                                .equalsIgnoreCase("limbo"))
+                        .orElse(false))
+                .count();
     }
 }

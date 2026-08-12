@@ -1,4 +1,4 @@
-package com.planetrealms.proxy.balancing.impl;
+package com.planetrealms.proxy.balancing.impl.social;
 
 import com.planetrealms.proxy.PRConfig.JoinRate;
 

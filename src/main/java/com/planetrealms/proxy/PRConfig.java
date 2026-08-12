@@ -62,9 +62,40 @@ public class PRConfig extends ConfigPropertyClass {
         public static final ConfigProperty<Float> PLAYER_FACTOR = new ConfigProperty<>(Float.class, "planet-balance", "player-factor");
     }
 
-    public static class LobbyBalance {
-        public static final ConfigProperty<Integer> SOFT_CAP = new ConfigProperty<>(Integer.class, "lobby-balance", "soft-cap");
-        public static final ConfigProperty<Integer> HARD_CAP = new ConfigProperty<>(Integer.class, "lobby-balance", "hard-cap");
-        public static final ConfigProperty<Integer> SEEDING_TARGET = new ConfigProperty<>(Integer.class, "lobby-balance", "seeding-target");
+    public static final class SocialBalance {
+
+        /**
+         * Target population for each individual social backend server.
+         * <p>
+         * This is not a network-wide limit.
+         * <p>
+         * Example:
+         * - social-1 has 80 players
+         * - social-2 has 120 players
+         * - SOFT_CAP is 100
+         * <p>
+         * social-1 is available for a new network join.
+         */
+        public static final ConfigProperty<Integer> SOFT_CAP = new ConfigProperty<>(Integer.class, "balancing", "social", "soft-cap");
+
+        /**
+         * Load influence when comparing individual social servers.
+         * <p>
+         * The actual load is calculated separately for every candidate
+         * backend server.
+         */
+        public static final ConfigProperty<Double> LOAD_WEIGHT = new ConfigProperty<>(Double.class, "balancing", "social", "load-weight");
+
+        /**
+         * Social preference for friends currently connected to a candidate
+         * social backend.
+         */
+        public static final ConfigProperty<Double> FRIEND_WEIGHT = new ConfigProperty<>(Double.class, "balancing", "social", "friend-weight");
+
+        /**
+         * Social preference for planet members currently connected to a
+         * candidate social backend.
+         */
+        public static final ConfigProperty<Double> PLANET_MEMBER_WEIGHT = new ConfigProperty<>(Double.class, "balancing", "social", "planet-member-weight");
     }
 }

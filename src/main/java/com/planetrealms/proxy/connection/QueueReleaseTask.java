@@ -5,6 +5,7 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.protocol.server.ProtocolServerType;
+import com.planetrealms.proxy.PRConfig.SocialBalance;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.BackendServerManager;
 import org.jetbrains.annotations.NotNull;
@@ -17,6 +18,7 @@ import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 public class QueueReleaseTask {
+
     private final ServerQueue queue;
     private final BackendServerManager backend = INSTANCE.getBackendServerManager();
     private final QueueStatusRenderer statusRenderer = new QueueStatusRenderer();
@@ -29,66 +31,54 @@ public class QueueReleaseTask {
 
     public void start() {
         safetyTask = INSTANCE.getServer().getScheduler()
-                .buildTask(INSTANCE, task -> requestRelease("periodic safety check"))
+                .buildTask(INSTANCE, task -> requestRelease("periodic capacity check"))
                 .repeat(3, TimeUnit.SECONDS)
                 .schedule();
     }
 
     public void requestRelease(@NotNull String reason) {
         if (!scheduled.compareAndSet(false, true)) return;
-        DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                "Queue release requested: " + reason +
-                        " snapshot: " + queue.snapshotAll()
-        );
-        INSTANCE.getServer().getScheduler().buildTask(INSTANCE, task -> {
-            try {
-                release(ProtocolServerType.LOBBY);
-                release(ProtocolServerType.NETHER);
-                release(ProtocolServerType.PLANETS);
-            } finally {
-                scheduled.set(false);
-            }
-        }).schedule();
+
+        INSTANCE.getServer().getScheduler()
+                .buildTask(INSTANCE, task -> {
+                    try {
+                        releaseAvailablePlayers();
+                    } finally {
+                        scheduled.set(false);
+                    }
+                })
+                .schedule();
     }
 
-    private void release(@NotNull ProtocolServerType type) {
-        while (true) {
-            DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                    "Attempting to release next queued player for " + type);
-            Optional<QueuedPlayer> next = queue.peek(type);
-            if (next.isEmpty()) {
-                DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                        "No queued players for " + type);
-                return;
-            }
+    private void releaseAvailablePlayers() {
+        while (networkHasCapacity()) {
+            Optional<QueuedPlayer> next = queue.peekAny();
+            if (next.isEmpty()) return;
 
             QueuedPlayer entry = next.get();
-            Player online = INSTANCE.getServer().getPlayer(entry.playerId()).orElse(null);
+            Player online = INSTANCE.getServer()
+                    .getPlayer(entry.playerId())
+                    .orElse(null);
+
             if (online == null) {
                 queue.remove(entry.playerId());
-                DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                        "Removed offline queued player " + entry.playerId());
                 continue;
             }
 
             PRProxyPlayer proxyPlayer = INSTANCE.getProxyPlayerManager()
                     .getFromCache(entry.playerId());
+
             if (proxyPlayer == null) {
                 queue.remove(entry.playerId());
-                DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                        "Removed queued player without proxy data " + entry.playerId());
                 continue;
             }
 
-            Optional<RegisteredServer> target = backend.findBestServer(proxyPlayer, type);
-            DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                    "Found target for " + entry.playerId()
-                            + " to " + type + ": "
-                            + target.map(s -> s.getServerInfo().getName()).orElse("none"));
+            Optional<RegisteredServer> target = backend.findBestInitialServer(
+                    proxyPlayer,
+                    entry.targetType()
+            );
+
             if (target.isEmpty()) {
-                DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                        "No available backend servers for " + entry.playerId()
-                                + " to " + type + "; player remains queued");
                 updateStatus(online, entry);
                 return;
             }
@@ -101,58 +91,42 @@ public class QueueReleaseTask {
                     QueueStatus.CONNECTING
             );
 
-            DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                    "Creating connection request for " + entry.playerId()
-                            + " to " + type + " via " + selected.getServerInfo().getName());
-            online.createConnectionRequest(selected).connectWithIndication()
+            online.createConnectionRequest(selected)
+                    .connectWithIndication()
                     .thenAccept(success -> {
-                        System.out.println("RESULT = " + success);
                         if (success) {
                             queue.remove(entry.playerId());
-                            DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                                    "Released player " + entry.playerId()
-                                            + " from " + type + " queue");
                         } else {
-                            DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                                    "Queue release failed for " + entry.playerId()
-                                            + "; player remains queued");
-                            statusRenderer.update(
-                                    online,
-                                    entry,
-                                    queue.position(entry.playerId(), entry.targetType()),
-                                    QueueStatus.WAITING_FOR_CAPACITY
-                            );
+                            updateStatus(online, entry);
                         }
                     })
-                    .exceptionally(ex -> {
-                        DEBUG_LOGGER.error(DebugSourceImpl.QUEUE,
-                                "Queue release failed for " + entry.playerId()
-                                        + "; player remains queued", ex);
-                        statusRenderer.update(
-                                online,
-                                entry,
-                                queue.position(entry.playerId(), entry.targetType()),
-                                QueueStatus.WAITING_FOR_CAPACITY
+                    .exceptionally(error -> {
+                        DEBUG_LOGGER.error(
+                                DebugSourceImpl.QUEUE,
+                                "Failed to release queued player " + entry.playerId(),
+                                error
                         );
+                        updateStatus(online, entry);
                         return null;
                     });
+
+            // Do not start another connection until the next capacity tick.
             return;
         }
+    }
+
+    private boolean networkHasCapacity() {
+        return backend.getActiveNetworkPlayerCount() < SocialBalance.SOFT_CAP.get();
     }
 
     private void updateStatus(
             @NotNull Player player,
             @NotNull QueuedPlayer entry
     ) {
-        DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                "Updating queue status for " + entry.playerId()
-                        + " to " + entry.targetType()
-                        + "; position=" + queue.position(entry.playerId(), entry.targetType()));
-        int position = queue.position(entry.playerId(), entry.targetType());
         statusRenderer.update(
                 player,
                 entry,
-                position,
+                queue.position(entry.playerId(), entry.targetType()),
                 QueueStatus.WAITING_FOR_CAPACITY
         );
     }

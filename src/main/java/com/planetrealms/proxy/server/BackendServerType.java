@@ -1,13 +1,13 @@
 package com.planetrealms.proxy.server;
 
 import com.planetrealms.protocol.server.ProtocolServerType;
+import com.planetrealms.proxy.PRProxy;
 import com.planetrealms.proxy.balancing.BalancedServerFinder;
-import com.planetrealms.proxy.balancing.impl.PlanetBalancedServerFinder;
-import com.planetrealms.proxy.balancing.impl.SocialBalancedServerFinder;
+import com.planetrealms.proxy.balancing.impl.planet.PlanetBalancedServerFinder;
+import com.planetrealms.proxy.balancing.impl.social.SocialBalancedServerFinder;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 @RequiredArgsConstructor
 @Getter
@@ -15,10 +15,14 @@ public enum BackendServerType {
     LOBBY(ProtocolServerType.LOBBY, new SocialBalancedServerFinder(ProtocolServerType.LOBBY)),
     PLANETS(ProtocolServerType.PLANETS, new PlanetBalancedServerFinder()),
     NETHER(ProtocolServerType.NETHER, new SocialBalancedServerFinder(ProtocolServerType.NETHER)),
-    LIMBO(ProtocolServerType.LIMBO, null);
+    LIMBO(
+            ProtocolServerType.LIMBO,
+            (_, _) ->
+                    PRProxy.INSTANCE.getServer().getServer("limbo").orElse(null)
+    );
 
     private final @NotNull ProtocolServerType protocolType;
-    private final @Nullable BalancedServerFinder sorter;
+    private final @NotNull BalancedServerFinder sorter;
 
     public static @NotNull BackendServerType getServerType(@NotNull ProtocolServerType type) {
         return switch (type) {

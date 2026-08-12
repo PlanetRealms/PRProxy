@@ -1,4 +1,4 @@
-package com.planetrealms.proxy.balancing.impl;
+package com.planetrealms.proxy.balancing.impl.planet;
 
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.planetrealms.protocol.DebugSourceImpl;

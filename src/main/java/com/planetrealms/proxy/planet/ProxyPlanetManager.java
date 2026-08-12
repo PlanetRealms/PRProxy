@@ -1,17 +1,12 @@
 package com.planetrealms.proxy.planet;
 
-import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.planetrealms.commons.data.DataMapManager;
 import com.planetrealms.protocol.planet.ProtocolPlanetData;
-import com.planetrealms.protocol.server.ProtocolServerType;
-import com.planetrealms.proxy.player.PRProxyPlayer;
+import com.planetrealms.protocol.server.ProtocolServerData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-
-import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 public class ProxyPlanetManager extends DataMapManager<String, Set<ProtocolPlanetData>> {
 
@@ -67,49 +62,12 @@ public class ProxyPlanetManager extends DataMapManager<String, Set<ProtocolPlane
                 .orElse(null);
     }
 
-    /**
-     * Returns the server that a planet is currently loaded on, based on the player ID.
-     *
-     * @param playerId Player ID to check
-     * @param serverType Server type to check against
-     * @return the server if found, or null if no planet matches
-     */
-    public @Nullable RegisteredServer getServerByPlayerId(@NotNull UUID playerId, @NotNull ProtocolServerType serverType) {
-        final PRProxyPlayer player = INSTANCE.getProxyPlayerManager().get(playerId);
-        final UUID planetId = player.getPlanetId();
-        if (planetId == null) return null;
 
-        final ProtocolPlanetData planetData = this.getValues().stream()
+    public @Nullable ProtocolPlanetData getPlanetById(@NotNull UUID value) {
+        return this.getValues().stream()
                 .flatMap(Set::stream)
-                .filter(data -> data.planetId().equals(planetId))
+                .filter(planetData -> planetData.planetId().equals(value))
                 .findFirst()
                 .orElse(null);
-
-        // first, let's check the planet data, and see if there's online members in the same server type
-        if (planetData != null) {
-            RegisteredServer server = null;
-            for (UUID partner : planetData.planetMembers()) {
-                if (partner.equals(playerId)) continue;
-
-                final Player partnerPlayer = INSTANCE.getServer().getPlayer(partner)
-                        .orElse(null);
-                if (partnerPlayer == null) continue;
-
-                final RegisteredServer possibleServer = partnerPlayer
-                        .getCurrentServer()
-                        .orElseThrow()
-                        .getServer();
-
-                if (INSTANCE.getBackendServerManager().get(possibleServer.getServerInfo().getName()).serverType() == serverType) {
-                    // found a server that matches server type, no need to check further
-                    server = possibleServer;
-                    break;
-                }
-            }
-
-            return server;
-        }
-
-        return null;
     }
 }

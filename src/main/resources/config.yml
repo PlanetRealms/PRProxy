@@ -13,10 +13,97 @@ join-rate:
   # FIXME what is this good for? Explain it to me. And if we still need it, we can take it from the backend server.properties, not here.
   max-players: 100
 
-lobby-balance:
-  soft-cap: 0
-  seeding-target: 20
-  max-players: 1
+balancing:
+  social:
+    # Per-social-backend target population for new network joins.
+    #
+    # This value is evaluated independently for every social server.
+    #
+    # A new player may join immediately only if at least one eligible social
+    # backend currently has fewer than this number of players.
+    #
+    # With soft-cap: 1:
+    #   - A server with 0 players is eligible.
+    #   - A server with 1 player is already at the soft-cap.
+    #   - A server with 2 players is above the soft-cap.
+    #   - Once every eligible social server has at least 1 player, new
+    #     network joins are sent to the queue.
+    #
+    # This is not a hard limit. It does not disconnect players, prevent
+    # existing players from switching servers, or stop a server from being
+    # selected during normal in-network balancing.
+    #
+    # In production, "1" is probably only useful for testing. With multiple
+    # social servers, it causes each server to fill with one player before
+    # new players are queued.
+    soft-cap: 70
+
+    # Controls how strongly backend population affects server selection.
+    #
+    # The load penalty is calculated approximately as:
+    #
+    #   load-penalty =
+    #       (players-on-server / soft-cap) * load-weight
+    #
+    # With soft-cap: 1 and load-weight: 10.0:
+    #   - 0 players produces a load penalty of 0.0.
+    #   - 1 player produces a load penalty of 10.0.
+    #   - 2 players produces a load penalty of 20.0.
+    #
+    # A higher value makes the balancer distribute players more aggressively.
+    # A lower value makes social affinity more important.
+    #
+    # This value does not impose a capacity limit. It only subtracts points
+    # from a candidate server's score.
+    #
+    # Because soft-cap is currently 1, this value has a very strong effect:
+    # one player already represents 100% of the reference load.
+    load-weight: 10.0
+
+    # Controls the score bonus for friends currently connected to a candidate
+    # social backend.
+    #
+    # The friend count should use diminishing returns, for example:
+    #
+    #   friend-bonus = log1p(friend-count) * friend-weight
+    #
+    # This prevents a server containing 100 friends from always winning over
+    # a much less populated server.
+    #
+    # With friend-weight: 4.0, the approximate bonuses are:
+    #   - 0 friends  -> 0.00 points
+    #   - 1 friend    -> 2.77 points
+    #   - 5 friends   -> 7.17 points
+    #   - 10 friends  -> 9.59 points
+    #   - 50 friends  -> 15.73 points
+    #   - 100 friends -> 18.46 points
+    #
+    # A higher value makes the balancer prioritize playing with friends more
+    # strongly. A lower value makes population distribution more important.
+    friend-weight: 4.0
+
+    # Controls the score bonus for planet members currently connected to a
+    # candidate social backend.
+    #
+    # The planet-member count should also use diminishing returns:
+    #
+    #   planet-member-bonus =
+    #       log1p(planet-member-count) * planet-member-weight
+    #
+    # With planet-member-weight: 6.0, the approximate bonuses are:
+    #   - 0 planet members -> 0.00 points
+    #   - 1 planet member  -> 4.16 points
+    #   - 5 planet members  -> 10.75 points
+    #   - 10 planet members -> 14.39 points
+    #   - 50 planet members -> 23.59 points
+    #   - 100 planet members -> 27.69 points
+    #
+    # This is intentionally stronger than friend-weight because planet
+    # members are usually a more meaningful social grouping for PlanetRealms.
+    #
+    # A higher value keeps members of the same planet together more often.
+    # A lower value allows load balancing to separate them more readily.
+    planet-member-weight: 6.0
 
 mongodb:
   host: 127.0.0.1

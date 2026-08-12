@@ -2,7 +2,7 @@ package com.planetrealms.proxy;
 
 import com.google.gson.Gson;
 import com.google.inject.Inject;
-import com.planetrealms.proxy.balancing.impl.SocialServerStateManager;
+import com.planetrealms.proxy.balancing.impl.social.SocialServerStateManager;
 import com.planetrealms.proxy.connection.*;
 import com.planetrealms.proxy.test.ProxyTestInfrastructure;
 import com.rabbitmq.client.Channel;
