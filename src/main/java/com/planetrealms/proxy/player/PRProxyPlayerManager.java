@@ -64,18 +64,22 @@ public class PRProxyPlayerManager extends MongoDataMapManager<UUID, PRProxyPlaye
         }
 
         final String serverName = currentServer.get().getServerInfo().getName();
-        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .postToServerAndWaitForResponse(
-                        new DownstreamPlayerUnloadRequestEvent(playerId, false),
-                        currentServer.get().getServerInfo().getName()
-                )
-                .thenAccept(response -> this.unloadPlayer(playerId, serverName, response.getLastPlanetId()))
-                .exceptionally(ex -> {
-                    DEBUG_LOGGER.error(
-                            DebugSourceImpl.PROTOCOL_EVENTS,
-                            "An error occurred while unloading player: " + ex);
-                    return null;
-                });
+        // limbo doesn't load player data in any way, so we don't need to send an unload request to it. 
+        // It wouldn't even be able to answer it, since it doesn't have any plugins on
+        if (!serverName.equalsIgnoreCase("limbo")) {
+            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                    .postToServerAndWaitForResponse(
+                            new DownstreamPlayerUnloadRequestEvent(playerId, false),
+                            currentServer.get().getServerInfo().getName()
+                    )
+                    .thenAccept(response -> this.unloadPlayer(playerId, serverName, response.getLastPlanetId()))
+                    .exceptionally(ex -> {
+                        DEBUG_LOGGER.error(
+                                DebugSourceImpl.PROTOCOL_EVENTS,
+                                "An error occurred while unloading player: " + ex);
+                        return null;
+                    });
+        }
 
         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamPlayerDisconnectEvent(playerId, player.getUsername()));
     }
@@ -89,7 +93,8 @@ public class PRProxyPlayerManager extends MongoDataMapManager<UUID, PRProxyPlaye
 
     /**
      * This unloads the player from the cache, and also sets their last server type.
-     * @param playerId Player ID to unload
+     *
+     * @param playerId   Player ID to unload
      * @param serverName Server name that they disconnected from
      */
     public void unloadPlayer(@NotNull UUID playerId, @Nullable String serverName, @Nullable UUID lastPlanetId) {

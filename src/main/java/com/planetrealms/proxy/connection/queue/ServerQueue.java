@@ -54,6 +54,20 @@ public class ServerQueue {
         return -1;
     }
 
+    public int position(@NotNull UUID playerId) {
+        for (Map.Entry<ProtocolServerType, List<QueuedPlayer>> entry : queues.entrySet()) {
+            List<QueuedPlayer> queue = entry.getValue();
+            synchronized (queue) {
+                for (int i = 0; i < queue.size(); i++) {
+                    if (queue.get(i).playerId().equals(playerId)) {
+                        return i + 1; // Return the position (1-based index)
+                    }
+                }
+            }
+        }
+        return -1; // Player not found in any queue
+    }
+
     public Optional<QueuedPlayer> peek(@NotNull ProtocolServerType type) {
         List<QueuedPlayer> queue = queues.get(type);
         if (queue == null) return Optional.empty();
