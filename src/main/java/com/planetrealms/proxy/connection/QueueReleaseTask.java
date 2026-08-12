@@ -106,6 +106,7 @@ public class QueueReleaseTask {
                             + " to " + type + " via " + selected.getServerInfo().getName());
             online.createConnectionRequest(selected).connectWithIndication()
                     .thenAccept(success -> {
+                        System.out.println("RESULT = " + success);
                         if (success) {
                             queue.remove(entry.playerId());
                             DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,

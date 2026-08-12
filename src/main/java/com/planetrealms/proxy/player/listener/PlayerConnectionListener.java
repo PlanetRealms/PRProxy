@@ -82,7 +82,7 @@ public class PlayerConnectionListener {
             continuation.resume();
             return;
         }
-        
+
         var serverData = backendServerManager.get(targetServer);
         if (serverData == null) {
             DEBUG_LOGGER.error(
@@ -107,7 +107,7 @@ public class PlayerConnectionListener {
         // This guarantees all data is loaded.
         this.handleSourceRelease(player, initialJoin)
                 .thenCompose(ignored -> {
-                            DEBUG_LOGGER.debug(
+                            DEBUG_LOGGER.info(
                                     DebugSourceImpl.PLAYER_CONNECTION,
                                     "Handling server connect event for " + event.getPlayer().getUsername()
                             );
@@ -126,7 +126,7 @@ public class PlayerConnectionListener {
                 })
                 .thenAccept(result -> {
                             if (!initialJoin) {
-                                DEBUG_LOGGER.debug(
+                                DEBUG_LOGGER.info(
                                         DebugSourceImpl.PLAYER_CONNECTION,
                                         "Posting player switch server event for " + player.getUsername() + " from " + previousServer.getServerInfo().getName() + " to " + targetServer
                                 );
@@ -140,7 +140,7 @@ public class PlayerConnectionListener {
                                         );
                             }
 
-                            DEBUG_LOGGER.debug(
+                            DEBUG_LOGGER.info(
                                     DebugSourceImpl.PLAYER_CONNECTION,
                                     "Successfully loaded player data and planet data for " + player.getUsername() + ". Continuing connection."
                             );
@@ -167,12 +167,15 @@ public class PlayerConnectionListener {
     }
 
     private CompletableFuture<Void> handleSourceRelease(Player player, boolean initialJoin) {
-        DEBUG_LOGGER.debug(
+        DEBUG_LOGGER.info(
                 DebugSourceImpl.PLAYER_CONNECTION,
                 "Handling source release event for " + player.getUsername()
         );
         return player.getCurrentServer()
                 .map(server -> {
+                    if (server.getServerInfo().getName().equalsIgnoreCase("limbo"))
+                        return CompletableFuture.completedFuture((Void) null); // No need to unload from Limbo
+
                     // Tell the OLD server to save the player
                     return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                             .postToServerAndWaitForResponse(
@@ -199,7 +202,7 @@ public class PlayerConnectionListener {
                 return CompletableFuture.failedFuture(
                         new RuntimeException("No planet server available to load planet " + planetId + " for player " + proxyPlayer.getPlayerId())
                 );
-            
+
             serverId = bestServer.get().getServerInfo().getName();
         }
 
