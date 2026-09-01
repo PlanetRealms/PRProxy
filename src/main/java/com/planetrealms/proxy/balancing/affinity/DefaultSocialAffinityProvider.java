@@ -7,9 +7,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
 
-/**
- * Safe fallback until the real friend/member lookup is wired in.
- */
 public final class DefaultSocialAffinityProvider implements SocialAffinityProvider {
 
     @Override

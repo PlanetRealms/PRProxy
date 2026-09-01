@@ -3,6 +3,7 @@ package com.planetrealms.proxy.server;
 import com.planetrealms.protocol.server.ProtocolServerType;
 import com.planetrealms.proxy.PRProxy;
 import com.planetrealms.proxy.balancing.BalancedServerFinder;
+import com.planetrealms.proxy.balancing.affinity.DefaultSocialAffinityProvider;
 import com.planetrealms.proxy.balancing.impl.planet.PlanetBalancedServerFinder;
 import com.planetrealms.proxy.balancing.impl.social.SocialBalancedServerFinder;
 import lombok.Getter;
@@ -12,9 +13,9 @@ import org.jetbrains.annotations.NotNull;
 @RequiredArgsConstructor
 @Getter
 public enum BackendServerType {
-    LOBBY(ProtocolServerType.LOBBY, new SocialBalancedServerFinder(ProtocolServerType.LOBBY)),
+    LOBBY(ProtocolServerType.LOBBY, new SocialBalancedServerFinder(new DefaultSocialAffinityProvider())),
     PLANETS(ProtocolServerType.PLANETS, new PlanetBalancedServerFinder()),
-    NETHER(ProtocolServerType.NETHER, new SocialBalancedServerFinder(ProtocolServerType.NETHER)),
+    NETHER(ProtocolServerType.NETHER, new SocialBalancedServerFinder(new DefaultSocialAffinityProvider())),
     LIMBO(
             ProtocolServerType.LIMBO,
             (_, _) ->

@@ -1,6 +1,6 @@
 package com.planetrealms.proxy.balancing.impl.social;
 
-public enum SocialServerState {
+public enum SocialServerActivityState {
     RESERVE,
     SEEDING,
     ACTIVE

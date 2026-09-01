@@ -14,6 +14,14 @@ import java.util.*;
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
+/**
+ * A {@link BalancedServerFinder} implementation that balances players across servers based on their planet affinity.
+ * <p>
+ * This implementation first checks if the player has a planet affinity and attempts to find a server that already hosts that planet.
+ * If such a server is found, it is returned as the preferred server for the player.
+ * If no such server is found, it falls back to selecting a server based on a scoring system that considers the number of players
+ * and the number of planets associated with each server.
+ */
 public class PlanetBalancedServerFinder implements BalancedServerFinder {
 
     @Override
@@ -21,11 +29,11 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder {
             @NotNull PRProxyPlayer player,
             @NotNull List<@NotNull ProtocolServerData> servers
     ) {
-        UUID planetId = player.getPlanetId();
+        final UUID planetId = player.getPlanetId();
         if (planetId != null) {
-            String serverId = INSTANCE.getProxyPlanetManager().getServerByPlanetId(planetId);
+            final String serverId = INSTANCE.getProxyPlanetManager().getServerByPlanetId(planetId);
             if (serverId != null) {
-                Optional<RegisteredServer> affinityServer = INSTANCE.getServer().getServer(serverId);
+                final Optional<RegisteredServer> affinityServer = INSTANCE.getServer().getServer(serverId);
                 if (affinityServer.isPresent()) {
                     DEBUG_LOGGER.info(DebugSourceImpl.PLANET_BALANCING,
                             "Using planet affinity for player " + player.getPlayerId()
@@ -37,9 +45,9 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder {
             }
         }
 
-        TemporaryServerInfo selected = servers.stream()
-                .map(data -> create(data.serverId()))
-                .flatMap(Optional::stream)
+        final TemporaryServerInfo selected = servers.stream()
+                .map(data -> this.create(data.serverId()))
+                .filter(Objects::nonNull)
                 .min(Comparator.comparingDouble(TemporaryServerInfo::score))
                 .orElse(null);
 
@@ -53,26 +61,31 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder {
                 "Selected planet server " + selected.server().getServerInfo().getName()
                         + " for player " + player.getPlayerId()
                         + ", score=" + selected.score());
+
         return selected.server();
     }
 
-    private Optional<TemporaryServerInfo> create(@NotNull String serverId) {
-        Optional<RegisteredServer> registered = INSTANCE.getServer().getServer(serverId);
-        if (registered.isEmpty()) return Optional.empty();
+    private @Nullable TemporaryServerInfo create(@NotNull String serverId) {
+        final Optional<RegisteredServer> registered = INSTANCE.getServer().getServer(serverId);
+        if (registered.isEmpty())
+            return null;
 
-        RegisteredServer server = registered.get();
-        int players = server.getPlayersConnected().size();
-        int planets = INSTANCE.getProxyPlanetManager()
+        final RegisteredServer server = registered.get();
+        final int players = server.getPlayersConnected().size();
+        final int planets = INSTANCE.getProxyPlanetManager()
                 .getOrDefault(serverId, Set::of)
                 .size();
 
-        double score = players * PlanetBalance.PLAYER_FACTOR.get()
+        // score based on number of players and number of planets, lower is better
+        final double score = players * PlanetBalance.PLAYER_FACTOR.get()
                 + planets * PlanetBalance.PLANET_FACTOR.get();
-        return Optional.of(new TemporaryServerInfo(server, score));
+
+        return new TemporaryServerInfo(server, score);
     }
 
     private record TemporaryServerInfo(
             @NotNull RegisteredServer server,
             double score
-    ) {}
+    ) {
+    }
 }
