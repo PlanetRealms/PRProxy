@@ -150,8 +150,7 @@ public class QueueReleaseTask {
                 queue.position(
                         entry.playerId(),
                         entry.targetType()
-                ),
-                QueueStatus.CONNECTING
+                )
         );
 
         /*
@@ -199,8 +198,7 @@ public class QueueReleaseTask {
                 queue.position(
                         entry.playerId(),
                         entry.targetType()
-                ),
-                QueueStatus.WAITING_FOR_CAPACITY
+                )
         );
     }
 }

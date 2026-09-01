@@ -24,17 +24,15 @@ public class QueueStatusNotifier {
     public static void update(
             @NotNull Player player,
             @NotNull QueuedPlayer queuedPlayer,
-            int position,
-            @NotNull QueueStatus status
+            int position
     ) {
         final int safePosition = Math.max(position, 1);
         final String destination = queuedPlayer.targetType().name().toLowerCase();
 
         final Component message = MiniMessage.miniMessage().deserialize(
-                "<yellow>Queue #<position> • <destination> • <status>",
+                "<yellow>Queue #<position> • <destination>",
                 Placeholder.parsed("position", String.valueOf(safePosition)),
-                Placeholder.parsed("destination", destination),
-                Placeholder.parsed("status", status.name())
+                Placeholder.parsed("destination", destination)
         );
 
         player.sendActionBar(message);
