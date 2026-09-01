@@ -2,7 +2,6 @@ package com.planetrealms.proxy.connection.queue;
 
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
-import com.velocitypowered.api.scheduler.ScheduledTask;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.BackendServerManager;
@@ -20,9 +19,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 public class QueueReleaseTask {
     private final ServerQueue queue;
     private final BackendServerManager backend = INSTANCE.getBackendServerManager();
-    private final QueueStatusRenderer statusRenderer = new QueueStatusRenderer();
     private final AtomicBoolean scheduled = new AtomicBoolean();
-    private final QueueReleaseActivityTracker activity = new QueueReleaseActivityTracker();
 
     public void start() {
         INSTANCE.getServer()
@@ -147,15 +144,14 @@ public class QueueReleaseTask {
                         + selected.getServerInfo().getName()
         );
 
-        statusRenderer.update(
+        QueueStatusNotifier.update(
                 online,
                 entry,
                 queue.position(
                         entry.playerId(),
                         entry.targetType()
                 ),
-                QueueStatus.CONNECTING,
-                activity
+                QueueStatus.CONNECTING
         );
 
         /*
@@ -169,7 +165,6 @@ public class QueueReleaseTask {
                 .connectWithIndication()
                 .thenAccept(success -> {
                     if (success) {
-                        activity.recordRelease();
                         queue.remove(entry.playerId());
 
                         DEBUG_LOGGER.info(
@@ -198,15 +193,14 @@ public class QueueReleaseTask {
             @NotNull Player player,
             @NotNull QueuedPlayer entry
     ) {
-        statusRenderer.update(
+        QueueStatusNotifier.update(
                 player,
                 entry,
                 queue.position(
                         entry.playerId(),
                         entry.targetType()
                 ),
-                QueueStatus.WAITING_FOR_CAPACITY,
-                activity
+                QueueStatus.WAITING_FOR_CAPACITY
         );
     }
 }

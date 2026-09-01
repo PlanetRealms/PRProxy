@@ -3,7 +3,6 @@ package com.planetrealms.proxy.player.listener;
 import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.connection.*;
 import com.planetrealms.proxy.connection.queue.priority.QueuePriorityResolver;
-import com.planetrealms.proxy.connection.queue.QueueStatusRenderer;
 import com.planetrealms.proxy.server.BackendServerType;
 import com.velocitypowered.api.event.Continuation;
 import com.velocitypowered.api.event.Subscribe;
@@ -89,7 +88,6 @@ public class PlayerConnectionListener {
         );
 
         if (targetServer.equals(PRConfig.LIMBO_ID.get())) {
-            new QueueStatusRenderer().showEnteredLimbo(player);
             continuation.resume();
             return;
         }
