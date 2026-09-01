@@ -4,10 +4,7 @@ import com.google.gson.Gson;
 import com.google.inject.Inject;
 import com.planetrealms.proxy.balancing.impl.social.SocialServerStateManager;
 import com.planetrealms.proxy.connection.*;
-import com.planetrealms.proxy.connection.queue.priority.PermissionQueuePriorityResolver;
-import com.planetrealms.proxy.connection.queue.priority.QueuePriorityResolver;
-import com.planetrealms.proxy.connection.queue.QueueReleaseTask;
-import com.planetrealms.proxy.connection.queue.ServerQueue;
+import com.planetrealms.proxy.connection.queue.ServerQueueManager;
 import com.planetrealms.proxy.test.ProxyTestInfrastructure;
 import com.rabbitmq.client.Channel;
 import com.velocitypowered.api.event.Subscribe;
@@ -81,10 +78,8 @@ public class PRProxy implements PRProtocolPlatform {
     private final ProxyPlanetManager proxyPlanetManager = new ProxyPlanetManager();
     private final BackendServerManager backendServerManager = new BackendServerManager();
     private final BackendServerPingManager backendServerPingManager = new BackendServerPingManager();
-    private final ServerQueue serverQueue = new ServerQueue();
-    private final QueueReleaseTask queueReleaseTask;
+    private final ServerQueueManager serverQueueManager = new ServerQueueManager();
     private final ConnectionRouter connectionRouter;
-    private final QueuePriorityResolver queuePriorityResolver = new PermissionQueuePriorityResolver();
     private final SocialServerStateManager socialServerStateManager = new SocialServerStateManager();
     // private final Logger logger;
     private final GsonFactory gsonFactory = new GsonFactory();
@@ -116,9 +111,11 @@ public class PRProxy implements PRProtocolPlatform {
                 ProtocolServerType.PROXY
         ));
         CommandAPI.onLoad(new CommandAPIVelocityConfig(server, this));
-        
-        this.queueReleaseTask = new QueueReleaseTask(this.serverQueue);
-        this.connectionRouter = new ConnectionRouter(this.serverQueue);
+
+        this.connectionRouter = new ConnectionRouter(
+                this.backendServerManager,
+                this.serverQueueManager
+        );
     }
 
     @Subscribe
@@ -236,7 +233,7 @@ public class PRProxy implements PRProtocolPlatform {
 
     private void startTasks() {
         this.backendServerPingManager.startTask();
-        this.queueReleaseTask.start();
+        this.serverQueueManager.startAll();
     }
 
     @Override

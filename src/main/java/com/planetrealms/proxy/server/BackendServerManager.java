@@ -9,6 +9,7 @@ import com.planetrealms.protocol.server.ProtocolServerData;
 import com.planetrealms.proxy.balancing.BalancedServerFinder;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -108,33 +109,24 @@ public class BackendServerManager extends DataMapManager<String, ProtocolServerD
         return INSTANCE.getServer().getServer(serverId);
     }
 
-    public Optional<RegisteredServer> findBestServer(
+    public @Nullable RegisteredServer findBestServer(
             @NotNull PRProxyPlayer player,
             @NotNull BackendServerType serverType
     ) {
-        BalancedServerFinder finder = serverType.getSorter();
+        final BalancedServerFinder finder = serverType.getSorter();
+        final List<ProtocolServerData> servers = getFilteredServers(serverType);
 
-        List<ProtocolServerData> servers = getFilteredServers(serverType);
-
-        System.out.println("SERVER TYPE = " + serverType);
-        System.out.println("FINDER = " + finder);
-        
-        return Optional.ofNullable(
-                finder.findServer(player, servers)
-        );
+        return finder.findServer(player, servers);
     }
 
-    public Optional<RegisteredServer> findBestInitialServer(
+    public @Nullable RegisteredServer findBestInitialServer(
             @NotNull PRProxyPlayer player,
             @NotNull BackendServerType serverType
     ) {
-        BalancedServerFinder finder = serverType.getSorter();
+        final BalancedServerFinder finder = serverType.getSorter();
+        final List<ProtocolServerData> servers = getFilteredServers(serverType);
 
-        List<ProtocolServerData> servers = getFilteredServers(serverType);
-
-        return Optional.ofNullable(
-                finder.findInitialServer(player, servers)
-        );
+        return finder.findInitialServer(player, servers);
     }
 
     public synchronized @NotNull List<ProtocolServerData> getFilteredServers(
@@ -148,6 +140,7 @@ public class BackendServerManager extends DataMapManager<String, ProtocolServerD
     }
 
     public int getActiveNetworkPlayerCount() {
+        // FIXME use the game server set and remake this manager to be better!
         return this.getValues().stream()
                 .filter(data -> data.serverType() != ProtocolServerType.LIMBO)
                 .mapToInt(data -> INSTANCE.getServer().getServer(data.serverId())

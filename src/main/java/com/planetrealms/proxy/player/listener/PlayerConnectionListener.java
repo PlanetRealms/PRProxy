@@ -2,7 +2,6 @@ package com.planetrealms.proxy.player.listener;
 
 import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.connection.*;
-import com.planetrealms.proxy.connection.queue.priority.QueuePriorityResolver;
 import com.planetrealms.proxy.server.BackendServerType;
 import com.velocitypowered.api.event.Continuation;
 import com.velocitypowered.api.event.Subscribe;
@@ -24,8 +23,6 @@ import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
 import com.planetrealms.proxy.server.BackendServerManager;
 
-import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -39,7 +36,6 @@ public class PlayerConnectionListener {
     private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();
     private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
     private final ConnectionRouter connectionRouter = INSTANCE.getConnectionRouter();
-    private final QueuePriorityResolver queuePriorityResolver = INSTANCE.getQueuePriorityResolver();
 
     @Subscribe
     public void onPlayerLogin(LoginEvent event, Continuation continuation) {
@@ -159,18 +155,11 @@ public class PlayerConnectionListener {
                 .exceptionally(ex -> {
                     DEBUG_LOGGER.error(
                             DebugSourceImpl.PLAYER_CONNECTION,
-                            "Failed to load player data for " + player.getUsername() + ". Continuing connection."
+                            "Failed to load player data for " + player.getUsername() + ". Canceling connection.",
+                            ex
                     );
                     event.setResult(ServerPreConnectEvent.ServerResult.denied());
                     continuation.resume();
-                    DEBUG_LOGGER.info(
-                            DebugSourceImpl.QUEUE,
-                            "Gameplay/planet loading failed for " + player.getUniqueId()
-                                    + "; keeping player queued and in Limbo"
-                    );
-                    INSTANCE.getQueueReleaseTask().requestRelease(
-                            "gameplay connection failed for " + player.getUniqueId()
-                    );
                     return null;
                 });
     }
@@ -206,13 +195,13 @@ public class PlayerConnectionListener {
 
         String serverId = this.proxyPlanetManager.getServerByPlanetId(planetId);
         if (serverId == null) {
-            final Optional<RegisteredServer> bestServer = this.backendServerManager.findBestServer(proxyPlayer, BackendServerType.PLANETS);
-            if (bestServer.isEmpty())
+            final RegisteredServer bestServer = this.backendServerManager.findBestServer(proxyPlayer, BackendServerType.PLANETS);
+            if (bestServer == null)
                 return CompletableFuture.failedFuture(
                         new RuntimeException("No planet server available to load planet " + planetId + " for player " + proxyPlayer.getPlayerId())
                 );
 
-            serverId = bestServer.get().getServerInfo().getName();
+            serverId = bestServer.getServerInfo().getName();
         }
 
         if (serverId == null)
@@ -259,17 +248,6 @@ public class PlayerConnectionListener {
                 ? BackendServerType.getServerType(proxyPlayer.getLastServerType())
                 : null;
 
-        if (Objects.equals(targetType, BackendServerType.LIMBO)) {
-            targetType = BackendServerType.LOBBY;
-
-            DEBUG_LOGGER.info(
-                    DebugSourceImpl.PLAYER_CONNECTION,
-                    "Player " + username
-                            + " has no valid last server type; "
-                            + "defaulting to LOBBY"
-            );
-        }
-
         if (proxyPlayer.teleportToLobbyOnJoin()) {
             targetType = BackendServerType.LOBBY;
 
@@ -280,60 +258,15 @@ public class PlayerConnectionListener {
             );
         }
 
-        final int priority = this.queuePriorityResolver.resolve(proxyPlayer);
-
-        /*
-         * This call uses findInitialServer(...).
-         *
-         * Therefore:
-         * - servers below their own soft-cap may be returned;
-         * - servers at or above their own soft-cap are ignored;
-         * - if every server is at or above its soft-cap, the result is empty.
-         */
-        Optional<RegisteredServer> target =
-                this.connectionRouter.chooseInitialServer(
-                        proxyPlayer,
-                        targetType
-                );
-
-        if (target.isPresent()) {
-            DEBUG_LOGGER.info(
-                    DebugSourceImpl.PLAYER_CONNECTION,
-                    "Choosing initial server for player "
-                            + username
-                            + ": "
-                            + target.get().getServerInfo().getName()
-            );
-
-            event.setInitialServer(target.get());
-            return;
-        }
-
-        /*
-         * No social backend is below its individual soft-cap.
-         * This is the only path that queues a new network join.
-         */
-        this.connectionRouter.queue(
-                proxyPlayer,
-                targetType,
-                priority
-        );
-
-        Optional<RegisteredServer> limbo =
-                this.backendServerManager.findBestServer(
-                        proxyPlayer,
-                        BackendServerType.LIMBO
-                );
+        final RegisteredServer target = this.connectionRouter.chooseInitialServer(proxyPlayer, targetType);
 
         DEBUG_LOGGER.info(
-                DebugSourceImpl.QUEUE,
-                "All social servers are at or above their soft-cap "
-                        + "for " + username
-                        + "; sending player to Limbo and queueing "
-                        + "for " + targetType
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Player " + username
+                        + " will be sent to server "
+                        + (target != null ? target.getServerInfo().getName() : "null")
         );
-
-        event.setInitialServer(limbo.orElse(null));
+        event.setInitialServer(target);
     }
 
     @Subscribe

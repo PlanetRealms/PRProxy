@@ -43,7 +43,7 @@ public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSu
             return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
         }
 
-        final RegisteredServer bestServer = this.backendServerManager.findBestServer(proxyPlayer, BackendServerType.getServerType(serverType)).orElse(null);
+        final RegisteredServer bestServer = this.backendServerManager.findBestServer(proxyPlayer, BackendServerType.getServerType(serverType));
         if (bestServer == null) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.PLAYER_CONNECTION,

@@ -10,6 +10,9 @@ import com.planetrealms.proxy.balancing.impl.social.SocialBalancedServerFinder;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.Set;
 
 @RequiredArgsConstructor
 @Getter
@@ -32,6 +35,9 @@ public enum BackendServerType {
     private final @NotNull ProtocolServerType protocolType;
     private final @NotNull BalancedServerFinder sorter;
 
+    @Unmodifiable
+    public static final @NotNull Set<@NotNull BackendServerType> GAME_SERVERS = Set.of(LOBBY, NETHER, PLANETS);
+
     public static @NotNull BackendServerType getServerType(@NotNull ProtocolServerType type) {
         return switch (type) {
             case LOBBY -> LOBBY;
@@ -40,5 +46,9 @@ public enum BackendServerType {
             case LIMBO -> LIMBO;
             case PROXY -> throw new IllegalArgumentException("PROXY is not a backend server type");
         };
+    }
+
+    public boolean isSocial() {
+        return this == LOBBY || this == NETHER;
     }
 }

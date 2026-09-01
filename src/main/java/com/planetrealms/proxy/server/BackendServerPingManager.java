@@ -1,12 +1,12 @@
 package com.planetrealms.proxy.server;
 
+import com.planetrealms.protocol.event.server.UpstreamServerPingResponseEvent;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import com.planetrealms.commons.data.DataMapManager;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.protocol.event.server.DownstreamServerPingEvent;
 import com.planetrealms.proxy.PRConfig.KeepAlive;
 import com.planetrealms.proxy.ProtocolEventBusType;
-import com.planetrealms.proxy.connection.queue.QueueReleaseTask;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
@@ -16,6 +16,21 @@ import java.util.stream.Collectors;
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
+/**
+ * This class holds CompletableFutures for backend pinging.
+ *
+ * <p>When a ping is sent, all active servers from {@link BackendServerManager} are loaded with
+ * a CompletableFuture into the data map manager of this class.</p>
+ *
+ * <p>A server must reply within the (configurable) time to be considered active.
+ * If a server doesn't reply within the time, it is removed from the server manager.</p>
+ *
+ * <p>A backend server needs to send a {@link UpstreamServerPingResponseEvent} as a reply.
+ * When the proxy receives that event, it'll mark the CompletableFuture as complete with the value set to true.</p>
+ *
+ * <p>When all ping responses have been received, or time out, the task created
+ * by the ping is canceled, whichever happens first.</p>
+ */
 public class BackendServerPingManager
         extends DataMapManager<String, CompletableFuture<Boolean>> {
 
@@ -26,65 +41,84 @@ public class BackendServerPingManager
                 .schedule();
     }
 
+    /**
+     * Sends a ping to the backend servers.
+     * This method creates a new task with a delay set to the timeout time, to determine if a server has timed out.
+     * If all servers respond before this time is up, the task will be canceled early.
+     */
     public void sendPing() {
-        BackendServerManager backend = INSTANCE.getBackendServerManager();
-        Map<String, CompletableFuture<Boolean>> round = backend.getKeys().stream()
+        final BackendServerManager backend = INSTANCE.getBackendServerManager();
+        final Map<String, CompletableFuture<Boolean>> round = backend.getKeys().stream()
                 .collect(Collectors.toMap(
                         serverId -> serverId,
-                        serverId -> new CompletableFuture<>()
+                        _ -> new CompletableFuture<>()
                 ));
 
         if (round.isEmpty()) {
-            DEBUG_LOGGER.info(DebugSourceImpl.BACKEND_PING,
-                    "Skipping backend ping: no registered servers");
+            DEBUG_LOGGER.info(
+                    DebugSourceImpl.BACKEND_PING,
+                    "Skipping backend ping: no registered servers"
+            );
             return;
         }
 
-        set(round);
-        DEBUG_LOGGER.info(DebugSourceImpl.BACKEND_PING,
-                "Pinging backend servers: " + round.keySet());
+        this.set(round);
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.BACKEND_PING,
+                "Pinging backend servers: " + round.keySet()
+        );
 
         round.forEach((serverId, future) -> future.thenAccept(result -> {
             if (result) {
-                boolean wasUnavailable = !backend.isAvailable(serverId);
                 backend.markAvailable(serverId);
-                if (wasUnavailable) {
-                    QueueReleaseTask release = INSTANCE.getQueueReleaseTask();
-                    if (release != null)
-                        release.requestRelease("backend recovered: " + serverId);
-                }
+                DEBUG_LOGGER.info(
+                        DebugSourceImpl.BACKEND_PING,
+                        "Backend " + serverId + " answered in time; keeping metadata and marking it available"
+                );
             } else {
                 backend.markUnavailable(serverId);
-                DEBUG_LOGGER.info(DebugSourceImpl.BACKEND_PING,
+                DEBUG_LOGGER.warn(
+                        DebugSourceImpl.BACKEND_PING,
                         "Backend " + serverId
-                                + " did not answer in time; keeping metadata but marking it unavailable");
+                                + " did not answer in time; keeping metadata but marking it unavailable"
+                );
             }
         }));
 
         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                 .post(new DownstreamServerPingEvent());
 
-        CompletableFuture<Void> all = CompletableFuture.allOf(
-                round.values().toArray(new CompletableFuture[0])
+        final CompletableFuture<Void> all = CompletableFuture.allOf(
+                round.values().toArray(CompletableFuture[]::new)
         );
 
-        int timeout = KeepAlive.TIMEOUT.get();
-        ScheduledTask timeoutTask = INSTANCE.getServer().getScheduler()
+        final int timeout = KeepAlive.TIMEOUT.get();
+        final ScheduledTask timeoutTask = INSTANCE.getServer().getScheduler()
                 .buildTask(INSTANCE, () -> round.forEach((serverId, future) -> {
                     if (!future.isDone()) {
-                        DEBUG_LOGGER.info(DebugSourceImpl.BACKEND_PING,
-                                "Ping timeout for " + serverId);
+                        DEBUG_LOGGER.warn(
+                                DebugSourceImpl.BACKEND_PING,
+                                "Backend " + serverId
+                                        + " did not answer in time; keeping metadata but marking it unavailable"
+                        );
+                        backend.markUnavailable(serverId);
                         future.complete(false);
                     }
                 }))
                 .delay(timeout, TimeUnit.MILLISECONDS)
                 .schedule();
 
-        all.whenComplete((ignored, error) -> timeoutTask.cancel());
+        all.whenComplete((ignored, _) -> timeoutTask.cancel());
     }
 
+    /**
+     * This method is used for the {@link UpstreamServerPingResponseEvent} listener.
+     *
+     * @param serverId The ID of the server that responded to the ping.
+     * @implNote Internal method - do not use!
+     */
     public void onResponse(@NotNull String serverId) {
-        CompletableFuture<Boolean> future = getAndRemove(serverId);
+        final CompletableFuture<Boolean> future = this.getAndRemove(serverId);
         if (future == null) {
             DEBUG_LOGGER.info(DebugSourceImpl.BACKEND_PING,
                     "Ignoring late ping response from " + serverId);

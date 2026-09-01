@@ -2,93 +2,68 @@ package com.planetrealms.proxy.connection.queue;
 
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.proxy.server.BackendServerType;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 
+@RequiredArgsConstructor
 public class ServerQueue {
-    private final Map<BackendServerType, List<QueuedPlayer>> queues = new ConcurrentHashMap<>();
+    private static final Comparator<QueuedPlayer> ORDER = Comparator
+            .comparingInt(QueuedPlayer::priority)
+            .reversed()
+            .thenComparingLong(QueuedPlayer::queuedAt)
+            .thenComparing(QueuedPlayer::playerId);
+
+    private final List<QueuedPlayer> queue = new ArrayList<>();
+    private final QueueReleaseTask releaseTask = new QueueReleaseTask(this);
+    
+    @Getter
+    private final @NotNull BackendServerType serverType;
+
+    public void start() {
+        releaseTask.start();
+    }
 
     public void add(@NotNull QueuedPlayer player) {
+        // FIXME also an issue!
         if (player.priority() == -1) {
             DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                    "Player " + player.playerId() + " bypassed the queue for " + player.targetType());
+                    "Player " + player.playerId()
+                            + " bypassed the queue for " + serverType.name());
             return;
         }
-        final List<QueuedPlayer> queue = queues.computeIfAbsent(player.targetType(), ignored -> new ArrayList<>());
-        synchronized (queue) {
-            queue.removeIf(entry -> entry.playerId().equals(player.playerId()));
-            queue.add(player);
-            queue.sort(Comparator
-                    .comparingInt(QueuedPlayer::priority).reversed()
-                    .thenComparingLong(QueuedPlayer::queuedAt));
-        }
+
+        queue.removeIf(entry -> entry.playerId().equals(player.playerId()));
+        queue.add(player);
+        queue.sort(ORDER);
+
         DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                "Queued player " + player.playerId() + " for " + player.targetType()
-                        + " with priority " + player.priority() + ", position " + this.position(player.playerId(), player.targetType()));
+                "Queued player " + player.playerId()
+                        + " for " + serverType.name()
+                        + " with priority " + player.priority()
+                        + ", position " + position(player.playerId()));
     }
 
     public void remove(@NotNull UUID playerId) {
-        queues.values().forEach(queue -> {
-            synchronized (queue) {
-                queue.removeIf(entry -> entry.playerId().equals(playerId));
-            }
-        });
-    }
-
-    public boolean contains(@NotNull UUID playerId) {
-        return queues.values().stream().anyMatch(queue -> {
-            synchronized (queue) {
-                return queue.stream().anyMatch(entry -> entry.playerId().equals(playerId));
-            }
-        });
-    }
-
-    public int position(@NotNull UUID playerId, @NotNull BackendServerType type) {
-        List<QueuedPlayer> queue = queues.get(type);
-        if (queue == null) return -1;
-        synchronized (queue) {
-            for (int i = 0; i < queue.size(); i++)
-                if (queue.get(i).playerId().equals(playerId)) return i + 1;
-        }
-        return -1;
+        queue.removeIf(entry -> entry.playerId().equals(playerId));
     }
 
     public int position(@NotNull UUID playerId) {
-        for (Map.Entry<BackendServerType, List<QueuedPlayer>> entry : queues.entrySet()) {
-            List<QueuedPlayer> queue = entry.getValue();
-            synchronized (queue) {
-                for (int i = 0; i < queue.size(); i++) {
-                    if (queue.get(i).playerId().equals(playerId)) {
-                        return i + 1; // Return the position (1-based index)
-                    }
-                }
+        for (int index = 0; index < queue.size(); index++) {
+            if (queue.get(index).playerId().equals(playerId)) {
+                return index + 1;
             }
         }
-        return -1; // Player not found in any queue
+
+        return -1;
     }
 
-    public Optional<QueuedPlayer> peek(@NotNull BackendServerType type) {
-        List<QueuedPlayer> queue = queues.get(type);
-        if (queue == null) return Optional.empty();
-        synchronized (queue) {
-            return queue.isEmpty() ? Optional.empty() : Optional.of(queue.getFirst());
-        }
-    }
-
-    public Optional<QueuedPlayer> peekAny() {
-        return queues.values().stream()
-                .flatMap(queue -> {
-                    synchronized (queue) {
-                        return List.copyOf(queue).stream();
-                    }
-                })
-                .min(Comparator
-                        .comparingInt(QueuedPlayer::priority)
-                        .reversed()
-                        .thenComparingLong(QueuedPlayer::queuedAt));
+    public @Nullable QueuedPlayer next() {
+        return queue.isEmpty() ? null : queue.getFirst();
     }
 }

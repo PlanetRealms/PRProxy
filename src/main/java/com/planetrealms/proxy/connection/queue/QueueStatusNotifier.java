@@ -19,7 +19,6 @@ public class QueueStatusNotifier {
      * @param player       The player to notify.
      * @param queuedPlayer The queued player information.
      * @param position     The player's position in the queue.
-     * @param status       The current status of the queue for the player.
      */
     public static void update(
             @NotNull Player player,
