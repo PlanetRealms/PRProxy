@@ -26,6 +26,8 @@ dependencies {
     implementation("com.planetrealms:PRProtocol-shadow:0.1-SNAPSHOT")
     implementation("dev.jorel:commandapi-velocity-shade:11.2.0")
     implementation("com.planetrealms:PRTestEvents-proxy:0.1-SNAPSHOT")
+
+    compileOnly("net.luckperms:api:5.5")
 }
 
 val javaVersion = 25

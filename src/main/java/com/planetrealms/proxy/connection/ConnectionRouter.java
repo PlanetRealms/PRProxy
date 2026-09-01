@@ -1,6 +1,5 @@
 package com.planetrealms.proxy.connection;
 
-import com.planetrealms.proxy.connection.queue.QueuePriority;
 import com.planetrealms.proxy.connection.queue.QueuedPlayer;
 import com.planetrealms.proxy.connection.queue.ServerQueue;
 import com.velocitypowered.api.proxy.Player;
@@ -10,6 +9,7 @@ import com.planetrealms.protocol.server.ProtocolServerType;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.BackendServerManager;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Range;
 
 import java.util.Optional;
 
@@ -27,7 +27,7 @@ public class ConnectionRouter {
     public ConnectionRouter(@NotNull ServerQueue serverQueue) {
         this.serverQueue = serverQueue;
     }
-    
+
     public @NotNull Optional<RegisteredServer> chooseInitialServer(
             @NotNull PRProxyPlayer player,
             @NotNull ProtocolServerType targetType
@@ -61,9 +61,9 @@ public class ConnectionRouter {
     public void queue(
             @NotNull PRProxyPlayer player,
             @NotNull ProtocolServerType targetType,
-            @NotNull QueuePriority priority
+            @Range(from = -1, to = Integer.MAX_VALUE) int priority
     ) {
-        if (priority.bypassesQueue()) return;
+        if (priority == -1) return;
 
         serverQueue.add(new QueuedPlayer(
                 player.getPlayerId(),

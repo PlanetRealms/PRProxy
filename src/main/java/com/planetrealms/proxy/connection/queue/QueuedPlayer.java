@@ -8,7 +8,7 @@ import java.util.UUID;
 public record QueuedPlayer(
         @NotNull UUID playerId,
         @NotNull ProtocolServerType targetType,
-        @NotNull QueuePriority priority,
+        int priority,
         long queuedAt
 ) {
 }

@@ -14,13 +14,17 @@ public class ServerQueue {
     private final Map<ProtocolServerType, List<QueuedPlayer>> queues = new ConcurrentHashMap<>();
 
     public void add(@NotNull QueuedPlayer player) {
-        if (player.priority().bypassesQueue()) return;
-        List<QueuedPlayer> queue = queues.computeIfAbsent(player.targetType(), ignored -> new ArrayList<>());
+        if (player.priority() == -1) {
+            DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
+                    "Player " + player.playerId() + " bypassed the queue for " + player.targetType());
+            return;
+        }
+        final List<QueuedPlayer> queue = queues.computeIfAbsent(player.targetType(), ignored -> new ArrayList<>());
         synchronized (queue) {
             queue.removeIf(entry -> entry.playerId().equals(player.playerId()));
             queue.add(player);
             queue.sort(Comparator
-                    .comparingInt((QueuedPlayer entry) -> entry.priority().getWeight()).reversed()
+                    .comparingInt(QueuedPlayer::priority).reversed()
                     .thenComparingLong(QueuedPlayer::queuedAt));
         }
         DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
@@ -84,7 +88,7 @@ public class ServerQueue {
                     }
                 })
                 .min(Comparator
-                        .comparingInt((QueuedPlayer entry) -> entry.priority().getWeight())
+                        .comparingInt(QueuedPlayer::priority)
                         .reversed()
                         .thenComparingLong(QueuedPlayer::queuedAt));
     }
