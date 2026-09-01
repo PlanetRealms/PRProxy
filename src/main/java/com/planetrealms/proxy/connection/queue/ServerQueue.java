@@ -1,9 +1,8 @@
 package com.planetrealms.proxy.connection.queue;
 
 import com.planetrealms.protocol.DebugSourceImpl;
-import com.planetrealms.protocol.server.ProtocolServerType;
+import com.planetrealms.proxy.server.BackendServerType;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -11,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 
 public class ServerQueue {
-    private final Map<ProtocolServerType, List<QueuedPlayer>> queues = new ConcurrentHashMap<>();
+    private final Map<BackendServerType, List<QueuedPlayer>> queues = new ConcurrentHashMap<>();
 
     public void add(@NotNull QueuedPlayer player) {
         if (player.priority() == -1) {
@@ -29,7 +28,7 @@ public class ServerQueue {
         }
         DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
                 "Queued player " + player.playerId() + " for " + player.targetType()
-                        + " with priority " + player.priority() + ", position " + position(player.playerId(), player.targetType()));
+                        + " with priority " + player.priority() + ", position " + this.position(player.playerId(), player.targetType()));
     }
 
     public void remove(@NotNull UUID playerId) {
@@ -48,7 +47,7 @@ public class ServerQueue {
         });
     }
 
-    public int position(@NotNull UUID playerId, @NotNull ProtocolServerType type) {
+    public int position(@NotNull UUID playerId, @NotNull BackendServerType type) {
         List<QueuedPlayer> queue = queues.get(type);
         if (queue == null) return -1;
         synchronized (queue) {
@@ -59,7 +58,7 @@ public class ServerQueue {
     }
 
     public int position(@NotNull UUID playerId) {
-        for (Map.Entry<ProtocolServerType, List<QueuedPlayer>> entry : queues.entrySet()) {
+        for (Map.Entry<BackendServerType, List<QueuedPlayer>> entry : queues.entrySet()) {
             List<QueuedPlayer> queue = entry.getValue();
             synchronized (queue) {
                 for (int i = 0; i < queue.size(); i++) {
@@ -72,7 +71,7 @@ public class ServerQueue {
         return -1; // Player not found in any queue
     }
 
-    public Optional<QueuedPlayer> peek(@NotNull ProtocolServerType type) {
+    public Optional<QueuedPlayer> peek(@NotNull BackendServerType type) {
         List<QueuedPlayer> queue = queues.get(type);
         if (queue == null) return Optional.empty();
         synchronized (queue) {
@@ -91,25 +90,5 @@ public class ServerQueue {
                         .comparingInt(QueuedPlayer::priority)
                         .reversed()
                         .thenComparingLong(QueuedPlayer::queuedAt));
-    }
-
-    @Unmodifiable
-    public List<QueuedPlayer> snapshot(@NotNull ProtocolServerType type) {
-        List<QueuedPlayer> queue = queues.get(type);
-        if (queue == null) return List.of();
-        synchronized (queue) {
-            return List.copyOf(queue);
-        }
-    }
-
-    @Unmodifiable
-    public Map<ProtocolServerType, List<QueuedPlayer>> snapshotAll() {
-        Map<ProtocolServerType, List<QueuedPlayer>> snapshot = new HashMap<>();
-        queues.forEach((type, queue) -> {
-            synchronized (queue) {
-                snapshot.put(type, List.copyOf(queue));
-            }
-        });
-        return Collections.unmodifiableMap(snapshot);
     }
 }

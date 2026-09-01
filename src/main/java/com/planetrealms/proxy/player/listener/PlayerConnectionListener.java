@@ -1,8 +1,10 @@
 package com.planetrealms.proxy.player.listener;
 
+import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.connection.*;
 import com.planetrealms.proxy.connection.queue.priority.QueuePriorityResolver;
 import com.planetrealms.proxy.connection.queue.QueueStatusRenderer;
+import com.planetrealms.proxy.server.BackendServerType;
 import com.velocitypowered.api.event.Continuation;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
@@ -23,6 +25,7 @@ import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
 import com.planetrealms.proxy.server.BackendServerManager;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -41,7 +44,10 @@ public class PlayerConnectionListener {
 
     @Subscribe
     public void onPlayerLogin(LoginEvent event, Continuation continuation) {
-        DEBUG_LOGGER.info(DebugSourceImpl.PLAYER_CONNECTION, "Handling login event for " + event.getPlayer().getUsername());
+        DEBUG_LOGGER.info(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Handling login event for " + event.getPlayer().getUsername()
+        );
         this.scheduler.buildTask(INSTANCE, () -> {
                     try {
                         final Player player = event.getPlayer();
@@ -65,7 +71,10 @@ public class PlayerConnectionListener {
 
     @Subscribe
     public void onServerConnect(ServerPreConnectEvent event, Continuation continuation) {
-        DEBUG_LOGGER.info(DebugSourceImpl.PLAYER_CONNECTION, "Handling server connect event for " + event.getPlayer().getUsername());
+        DEBUG_LOGGER.info(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Handling server pre connect event for " + event.getPlayer().getUsername()
+        );
         final Player player = event.getPlayer();
         final UUID playerId = player.getUniqueId();
 
@@ -74,12 +83,12 @@ public class PlayerConnectionListener {
         final PRProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
 
         final String targetServer = event.getOriginalServer().getServerInfo().getName();
+        DEBUG_LOGGER.info(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Player " + event.getPlayer().getUsername() + " is connecting to server " + targetServer
+        );
 
-        if (targetServer.equalsIgnoreCase("limbo")) {
-            DEBUG_LOGGER.info(
-                    DebugSourceImpl.QUEUE,
-                    "Player " + event.getPlayer().getUniqueId() + " entered Limbo"
-            );
+        if (targetServer.equals(PRConfig.LIMBO_ID.get())) {
             new QueueStatusRenderer().showEnteredLimbo(player);
             continuation.resume();
             return;
@@ -175,7 +184,7 @@ public class PlayerConnectionListener {
         );
         return player.getCurrentServer()
                 .map(server -> {
-                    if (server.getServerInfo().getName().equalsIgnoreCase("limbo"))
+                    if (server.getServerInfo().getName().equalsIgnoreCase(PRConfig.LIMBO_ID.get()))
                         return CompletableFuture.completedFuture((Void) null); // No need to unload from Limbo
 
                     // Tell the OLD server to save the player
@@ -199,7 +208,7 @@ public class PlayerConnectionListener {
 
         String serverId = this.proxyPlanetManager.getServerByPlanetId(planetId);
         if (serverId == null) {
-            final Optional<RegisteredServer> bestServer = this.backendServerManager.findBestServer(proxyPlayer, ProtocolServerType.PLANETS);
+            final Optional<RegisteredServer> bestServer = this.backendServerManager.findBestServer(proxyPlayer, BackendServerType.PLANETS);
             if (bestServer.isEmpty())
                 return CompletableFuture.failedFuture(
                         new RuntimeException("No planet server available to load planet " + planetId + " for player " + proxyPlayer.getPlayerId())
@@ -248,13 +257,12 @@ public class PlayerConnectionListener {
             return;
         }
 
-        ProtocolServerType targetType =
-                proxyPlayer.getLastServerType();
+        BackendServerType targetType = proxyPlayer.getLastServerType() != null
+                ? BackendServerType.getServerType(proxyPlayer.getLastServerType())
+                : null;
 
-        if (targetType == null
-                || targetType == ProtocolServerType.PROXY
-                || targetType == ProtocolServerType.LIMBO) {
-            targetType = ProtocolServerType.LOBBY;
+        if (Objects.equals(targetType, BackendServerType.LIMBO)) {
+            targetType = BackendServerType.LOBBY;
 
             DEBUG_LOGGER.info(
                     DebugSourceImpl.PLAYER_CONNECTION,
@@ -265,7 +273,7 @@ public class PlayerConnectionListener {
         }
 
         if (proxyPlayer.teleportToLobbyOnJoin()) {
-            targetType = ProtocolServerType.LOBBY;
+            targetType = BackendServerType.LOBBY;
 
             DEBUG_LOGGER.info(
                     DebugSourceImpl.PLAYER_CONNECTION,
@@ -316,7 +324,7 @@ public class PlayerConnectionListener {
         Optional<RegisteredServer> limbo =
                 this.backendServerManager.findBestServer(
                         proxyPlayer,
-                        ProtocolServerType.LIMBO
+                        BackendServerType.LIMBO
                 );
 
         DEBUG_LOGGER.info(

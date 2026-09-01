@@ -2,6 +2,7 @@ package com.planetrealms.proxy.connection;
 
 import com.planetrealms.proxy.connection.queue.QueuedPlayer;
 import com.planetrealms.proxy.connection.queue.ServerQueue;
+import com.planetrealms.proxy.server.BackendServerType;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.planetrealms.protocol.DebugSourceImpl;
@@ -30,7 +31,7 @@ public class ConnectionRouter {
 
     public @NotNull Optional<RegisteredServer> chooseInitialServer(
             @NotNull PRProxyPlayer player,
-            @NotNull ProtocolServerType targetType
+            @NotNull BackendServerType targetType
     ) {
         Optional<RegisteredServer> target =
                 backendServerManager.findBestInitialServer(
@@ -60,7 +61,7 @@ public class ConnectionRouter {
 
     public void queue(
             @NotNull PRProxyPlayer player,
-            @NotNull ProtocolServerType targetType,
+            @NotNull BackendServerType targetType,
             @Range(from = -1, to = Integer.MAX_VALUE) int priority
     ) {
         if (priority == -1) return;

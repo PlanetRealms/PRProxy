@@ -1,6 +1,7 @@
 package com.planetrealms.proxy.server;
 
 import com.planetrealms.protocol.server.ProtocolServerType;
+import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.PRProxy;
 import com.planetrealms.proxy.balancing.BalancedServerFinder;
 import com.planetrealms.proxy.balancing.affinity.DefaultSocialAffinityProvider;
@@ -18,8 +19,14 @@ public enum BackendServerType {
     NETHER(ProtocolServerType.NETHER, new SocialBalancedServerFinder(new DefaultSocialAffinityProvider())),
     LIMBO(
             ProtocolServerType.LIMBO,
-            (_, _) ->
-                    PRProxy.INSTANCE.getServer().getServer("limbo").orElse(null)
+            (_, _) -> {
+                System.out.println("SERVERS = " + PRProxy.INSTANCE.getServer().getAllServers().stream()
+                        .map(s -> s.getServerInfo().getName())
+                        .toList()
+                );
+                System.out.println("LIMBO ID = " + PRConfig.LIMBO_ID.get());
+                return PRProxy.INSTANCE.getServer().getServer(PRConfig.LIMBO_ID.get()).orElse(null);
+            }
     );
 
     private final @NotNull ProtocolServerType protocolType;

@@ -1,5 +1,6 @@
 package com.planetrealms.proxy.player.listener.upstream;
 
+import com.planetrealms.proxy.server.BackendServerType;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
@@ -42,7 +43,7 @@ public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSu
             return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
         }
 
-        final RegisteredServer bestServer = this.backendServerManager.findBestServer(proxyPlayer, serverType).orElse(null);
+        final RegisteredServer bestServer = this.backendServerManager.findBestServer(proxyPlayer, BackendServerType.getServerType(serverType)).orElse(null);
         if (bestServer == null) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.PLAYER_CONNECTION,

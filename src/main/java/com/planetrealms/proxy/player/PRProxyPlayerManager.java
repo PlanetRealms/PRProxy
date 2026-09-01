@@ -1,6 +1,7 @@
 package com.planetrealms.proxy.player;
 
 import com.google.common.cache.CacheBuilder;
+import com.planetrealms.proxy.PRConfig;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ServerConnection;
 import com.planetrealms.commons.mongo.MongoDataMapManager;
@@ -66,7 +67,7 @@ public class PRProxyPlayerManager extends MongoDataMapManager<UUID, PRProxyPlaye
         final String serverName = currentServer.get().getServerInfo().getName();
         // limbo doesn't load player data in any way, so we don't need to send an unload request to it. 
         // It wouldn't even be able to answer it, since it doesn't have any plugins on
-        if (!serverName.equalsIgnoreCase("limbo")) {
+        if (!serverName.equalsIgnoreCase(PRConfig.LIMBO_ID.get())) {
             INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                     .postToServerAndWaitForResponse(
                             new DownstreamPlayerUnloadRequestEvent(playerId, false),

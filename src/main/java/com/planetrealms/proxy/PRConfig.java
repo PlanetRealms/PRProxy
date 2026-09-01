@@ -20,6 +20,8 @@ public class PRConfig extends ConfigPropertyClass {
         );
     }
 
+    public static final ConfigProperty<String> LIMBO_ID = new ConfigProperty<>(String.class, "limbo-id");
+
     public static class MongoDB {
         public static final ConfigProperty<String> HOST = new ConfigProperty<>(String.class, "mongodb", "host");
         public static final ConfigProperty<Integer> PORT = new ConfigProperty<>(Integer.class, "mongodb", "port");
@@ -46,10 +48,6 @@ public class PRConfig extends ConfigPropertyClass {
                     }
                 }
         );
-    }
-
-    public static class JoinRate {
-        public static final ConfigProperty<Integer> TIME_WINDOW = new ConfigProperty<>(Integer.class, "join-rate", "time-window");
     }
 
     public static class KeepAlive {

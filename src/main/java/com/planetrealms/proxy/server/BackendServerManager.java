@@ -1,10 +1,11 @@
 package com.planetrealms.proxy.server;
 
+import com.planetrealms.protocol.server.ProtocolServerType;
+import com.planetrealms.proxy.PRConfig;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.planetrealms.commons.data.DataMapManager;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.protocol.server.ProtocolServerData;
-import com.planetrealms.protocol.server.ProtocolServerType;
 import com.planetrealms.proxy.balancing.BalancedServerFinder;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import org.jetbrains.annotations.NotNull;
@@ -73,11 +74,11 @@ public class BackendServerManager extends DataMapManager<String, ProtocolServerD
                 "Checking availability for backend " + serverId
                         + "; availability=" + availability.get(serverId));
 
-        if (serverId.equalsIgnoreCase("limbo")) {
+        if (serverId.equalsIgnoreCase(PRConfig.LIMBO_ID.get())) {
             DEBUG_LOGGER.info(DebugSourceImpl.SERVER_ROUTING,
                     "Limbo server is always considered available"
             );
-            return INSTANCE.getServer().getServer("limbo").isPresent();
+            return INSTANCE.getServer().getServer(PRConfig.LIMBO_ID.get()).isPresent();
         }
 
         return availability.getOrDefault(
@@ -99,6 +100,7 @@ public class BackendServerManager extends DataMapManager<String, ProtocolServerD
         return Map.copyOf(availability);
     }
 
+    // FIXME have a method of this sort instead of using the velocity API directly, so that we can filter out unavailable servers
     public @NotNull Optional<RegisteredServer> getRegisteredServer(
             @NotNull String serverId
     ) {
@@ -108,13 +110,15 @@ public class BackendServerManager extends DataMapManager<String, ProtocolServerD
 
     public Optional<RegisteredServer> findBestServer(
             @NotNull PRProxyPlayer player,
-            @NotNull ProtocolServerType serverType
+            @NotNull BackendServerType serverType
     ) {
-        BackendServerType backendType = BackendServerType.getServerType(serverType);
-        BalancedServerFinder finder = backendType.getSorter();
-        
+        BalancedServerFinder finder = serverType.getSorter();
+
         List<ProtocolServerData> servers = getFilteredServers(serverType);
 
+        System.out.println("SERVER TYPE = " + serverType);
+        System.out.println("FINDER = " + finder);
+        
         return Optional.ofNullable(
                 finder.findServer(player, servers)
         );
@@ -122,10 +126,9 @@ public class BackendServerManager extends DataMapManager<String, ProtocolServerD
 
     public Optional<RegisteredServer> findBestInitialServer(
             @NotNull PRProxyPlayer player,
-            @NotNull ProtocolServerType serverType
+            @NotNull BackendServerType serverType
     ) {
-        BackendServerType backendType = BackendServerType.getServerType(serverType);
-        BalancedServerFinder finder = backendType.getSorter();
+        BalancedServerFinder finder = serverType.getSorter();
 
         List<ProtocolServerData> servers = getFilteredServers(serverType);
 
@@ -135,22 +138,21 @@ public class BackendServerManager extends DataMapManager<String, ProtocolServerD
     }
 
     public synchronized @NotNull List<ProtocolServerData> getFilteredServers(
-            @NotNull ProtocolServerType serverType
+            @NotNull BackendServerType serverType
     ) {
         return getValues().stream()
-                .filter(data -> data.serverType() == serverType)
-                .filter(data -> isAvailable(data.serverId()))
+                .filter(data -> BackendServerType.getServerType(data.serverType()) == serverType)
+                .filter(data -> this.isAvailable(data.serverId()))
                 .filter(data -> INSTANCE.getServer().getServer(data.serverId()).isPresent())
                 .toList();
     }
 
     public int getActiveNetworkPlayerCount() {
-        return (int) INSTANCE.getServer().getAllPlayers().stream()
-                .filter(player -> player.getCurrentServer()
-                        .map(server -> !server.getServerInfo()
-                                .getName()
-                                .equalsIgnoreCase("limbo"))
-                        .orElse(false))
-                .count();
+        return this.getValues().stream()
+                .filter(data -> data.serverType() != ProtocolServerType.LIMBO)
+                .mapToInt(data -> INSTANCE.getServer().getServer(data.serverId())
+                        .map(server -> server.getPlayersConnected().size())
+                        .orElse(0))
+                .sum();
     }
 }

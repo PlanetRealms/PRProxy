@@ -7,6 +7,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Locale;
 import java.util.OptionalLong;
 
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
@@ -36,8 +37,7 @@ public class QueueStatusRenderer {
         int safePosition = Math.max(position, 1);
         String animation = currentAnimation();
 
-        String destination =
-                formatType(queuedPlayer.targetType());
+        String destination = queuedPlayer.targetType().name().toLowerCase();
 
         String statusText =
                 formatStatus(status);
@@ -96,7 +96,7 @@ public class QueueStatusRenderer {
         player.sendActionBar(
                 Component.text(
                         "➜ Connecting to "
-                                + formatType(targetType)
+                                + targetType.name().toLowerCase(Locale.ROOT)
                                 + "...",
                         NamedTextColor.GREEN
                 )
@@ -126,18 +126,6 @@ public class QueueStatusRenderer {
         }
 
         return minutes + "m " + remainingSeconds + "s";
-    }
-
-    private String formatType(
-            @NotNull ProtocolServerType type
-    ) {
-        return switch (type) {
-            case LOBBY -> "Lobby";
-            case NETHER -> "Nether";
-            case PLANETS -> "Planets";
-            case LIMBO -> "Limbo";
-            case PROXY -> "Proxy";
-        };
     }
 
     private String formatStatus(

@@ -7,6 +7,7 @@ import com.planetrealms.protocol.server.ProtocolServerData;
 import com.planetrealms.proxy.PRProxy;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.BackendServerManager;
+import com.planetrealms.proxy.server.BackendServerType;
 import com.planetrealms.testevents.proxy.ProxyServer;
 import com.planetrealms.testevents.proxy.impl.SendPlayerToServerEvent;
 import com.velocitypowered.api.proxy.Player;
@@ -27,7 +28,7 @@ public final class SendPlayerToServerTestListener implements RPCEventSubscriber<
         AtomicReference<ProxyServer> result = new AtomicReference<>(null);
 
         if (proxyPlayer != null) {
-            backendServerManager.findBestServer(proxyPlayer, event.getTargetServerType())
+            backendServerManager.findBestServer(proxyPlayer, BackendServerType.getServerType(event.getTargetServerType()))
                     .ifPresent(chosen -> {
                         // Attempt to connect player to chosen backend via Velocity API:
                         player.createConnectionRequest(chosen).connect().thenAccept(connection -> {
