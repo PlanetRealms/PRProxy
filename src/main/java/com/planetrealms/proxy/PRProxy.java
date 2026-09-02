@@ -74,13 +74,13 @@ public class PRProxy implements PRProtocolPlatform {
     private final Logger logger;
     private final EventRegistry<ProtocolEvent> localEventRegistry = new SimpleEventRegistry<>(ProtocolEvent.class);
     private final Map<ProtocolEventBusType, ProtocolEventBus> eventBusMap = new EnumMap<>(ProtocolEventBusType.class);
-    private final TwoFactorAuthManager twoFactorAuthManager = new TwoFactorAuthManager();
-    private final ProxyPlanetManager proxyPlanetManager = new ProxyPlanetManager();
-    private final BackendServerManager backendServerManager = new BackendServerManager();
-    private final BackendServerPingManager backendServerPingManager = new BackendServerPingManager();
+    private TwoFactorAuthManager twoFactorAuthManager;
+    private ProxyPlanetManager proxyPlanetManager;
+    private BackendServerManager backendServerManager;
+    private BackendServerPingManager backendServerPingManager;
     private ServerQueueManager serverQueueManager;
     private ConnectionRouter connectionRouter;
-    private final SocialServerStateManager socialServerStateManager = new SocialServerStateManager();
+    private SocialServerStateManager socialServerStateManager;
     // private final Logger logger;
     private final GsonFactory gsonFactory = new GsonFactory();
     private Gson gson;
@@ -124,7 +124,13 @@ public class PRProxy implements PRProtocolPlatform {
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
         this.initializeManagers();
+
+        PRAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
+        
         this.startTasks();
+        
+        // request info from running servers
+        this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
 
         this.proxyTestInfrastructure = new ProxyTestInfrastructure(this);
         try {
@@ -134,15 +140,17 @@ public class PRProxy implements PRProtocolPlatform {
             throw new RuntimeException(e);
         }
     }
-    
+
     private void initializeManagers() {
         this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore);
-        this.proxyTradeManager = new ProxyTradeManager();
+        this.twoFactorAuthManager = new TwoFactorAuthManager();
+        this.proxyPlanetManager = new ProxyPlanetManager();
+        this.backendServerManager = new BackendServerManager();
+        this.backendServerPingManager = new BackendServerPingManager();
         this.serverQueueManager = new ServerQueueManager();
-        this.connectionRouter = new ConnectionRouter(
-                this.backendServerManager,
-                this.serverQueueManager
-        );
+        this.connectionRouter = new ConnectionRouter(this.backendServerManager, this.serverQueueManager);
+        this.socialServerStateManager = new SocialServerStateManager();
+        this.proxyTradeManager = new ProxyTradeManager();
     }
 
     @Subscribe
@@ -200,14 +208,11 @@ public class PRProxy implements PRProtocolPlatform {
         };
 
         this.commands.addAll(PRAnnotationsReflection.registerCommands(this.getClass().getClassLoader(), this.getClass().getPackageName()));
-
-        PRAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
+        
         this.localEventBus = new SimpleEventBus<>(localEventRegistry, exceptionHandler);
 
         for (ProtocolEventBusType busType : ProtocolEventBusType.values())
             this.registerEventBus(busType, exceptionHandler);
-
-        this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
     }
 
     private void registerEventBus(ProtocolEventBusType busType, EventBus.EventExceptionHandler exceptionHandler) {
