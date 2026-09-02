@@ -78,8 +78,8 @@ public class PRProxy implements PRProtocolPlatform {
     private final ProxyPlanetManager proxyPlanetManager = new ProxyPlanetManager();
     private final BackendServerManager backendServerManager = new BackendServerManager();
     private final BackendServerPingManager backendServerPingManager = new BackendServerPingManager();
-    private final ServerQueueManager serverQueueManager;
-    private final ConnectionRouter connectionRouter;
+    private ServerQueueManager serverQueueManager;
+    private ConnectionRouter connectionRouter;
     private final SocialServerStateManager socialServerStateManager = new SocialServerStateManager();
     // private final Logger logger;
     private final GsonFactory gsonFactory = new GsonFactory();
@@ -111,12 +111,6 @@ public class PRProxy implements PRProtocolPlatform {
                 ProtocolServerType.PROXY
         ));
         CommandAPI.onLoad(new CommandAPIVelocityConfig(server, this));
-
-        this.serverQueueManager = new ServerQueueManager();
-        this.connectionRouter = new ConnectionRouter(
-                this.backendServerManager,
-                this.serverQueueManager
-        );
     }
 
     @Subscribe
@@ -126,10 +120,10 @@ public class PRProxy implements PRProtocolPlatform {
 
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
         this.registeredConfigs = PRAnnotationsReflection.registerConfigs(this.getClass().getClassLoader(), ConfigPropertyClass.class, this.getClass().getPackageName());
-        this.proxyTradeManager = new ProxyTradeManager();
 
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
+        this.initializeManagers();
         this.startTasks();
 
         this.proxyTestInfrastructure = new ProxyTestInfrastructure(this);
@@ -139,6 +133,16 @@ public class PRProxy implements PRProtocolPlatform {
             // FIXME do this nicely!! MAYBE CONFIG TEST OPTION? PROBS NOT, WOULD SUCK ON BUILD
             throw new RuntimeException(e);
         }
+    }
+    
+    private void initializeManagers() {
+        this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore);
+        this.proxyTradeManager = new ProxyTradeManager();
+        this.serverQueueManager = new ServerQueueManager();
+        this.connectionRouter = new ConnectionRouter(
+                this.backendServerManager,
+                this.serverQueueManager
+        );
     }
 
     @Subscribe
@@ -168,8 +172,6 @@ public class PRProxy implements PRProtocolPlatform {
                 this.getClass().getClassLoader(),
                 codecRegistry
         );
-
-        this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore);
     }
 
     private void initializeMessageQueue() {

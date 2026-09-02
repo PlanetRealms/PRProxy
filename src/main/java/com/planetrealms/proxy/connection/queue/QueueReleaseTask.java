@@ -20,7 +20,6 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 public class QueueReleaseTask {
     private final ServerQueue queue;
     private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
-    private final PRProxyPlayerManager playerManager = INSTANCE.getProxyPlayerManager();
     private final BackendServerManager backend = INSTANCE.getBackendServerManager();
     private final AtomicBoolean scheduled = new AtomicBoolean();
 
@@ -81,7 +80,7 @@ public class QueueReleaseTask {
             return;
         }
 
-        final PRProxyPlayer proxyPlayer = playerManager.getFromCache(next.playerId());
+        final PRProxyPlayer proxyPlayer = INSTANCE.getProxyPlayerManager().getFromCache(next.playerId());
 
         if (proxyPlayer == null) {
             DEBUG_LOGGER.info(
