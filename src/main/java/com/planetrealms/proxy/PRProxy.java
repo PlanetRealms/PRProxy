@@ -78,7 +78,7 @@ public class PRProxy implements PRProtocolPlatform {
     private final ProxyPlanetManager proxyPlanetManager = new ProxyPlanetManager();
     private final BackendServerManager backendServerManager = new BackendServerManager();
     private final BackendServerPingManager backendServerPingManager = new BackendServerPingManager();
-    private final ServerQueueManager serverQueueManager = new ServerQueueManager();
+    private final ServerQueueManager serverQueueManager;
     private final ConnectionRouter connectionRouter;
     private final SocialServerStateManager socialServerStateManager = new SocialServerStateManager();
     // private final Logger logger;
@@ -112,6 +112,7 @@ public class PRProxy implements PRProtocolPlatform {
         ));
         CommandAPI.onLoad(new CommandAPIVelocityConfig(server, this));
 
+        this.serverQueueManager = new ServerQueueManager();
         this.connectionRouter = new ConnectionRouter(
                 this.backendServerManager,
                 this.serverQueueManager
