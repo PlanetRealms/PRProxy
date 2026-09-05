@@ -67,7 +67,7 @@ public class PRProxyPlayerManager extends MongoDataMapManager<UUID, PRProxyPlaye
         final String serverName = currentServer.get().getServerInfo().getName();
         // limbo doesn't load player data in any way, so we don't need to send an unload request to it. 
         // It wouldn't even be able to answer it, since it doesn't have any plugins on
-        if (!serverName.equalsIgnoreCase(PRConfig.LIMBO_ID.get())) {
+        if (!serverName.equalsIgnoreCase(PRConfig.QUEUE_SERVER.get())) {
             INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                     .postToServerAndWaitForResponse(
                             new DownstreamPlayerUnloadRequestEvent(playerId, false),

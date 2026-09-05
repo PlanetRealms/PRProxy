@@ -1,4 +1,4 @@
-limbo-id: {{ limbo.id }}
+queue-server: {{ queue.id }}
 
 rabbitmq:
   host: 127.0.0.1

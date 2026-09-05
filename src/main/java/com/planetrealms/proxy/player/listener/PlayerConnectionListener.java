@@ -83,7 +83,7 @@ public class PlayerConnectionListener {
                 "Player " + event.getPlayer().getUsername() + " is connecting to server " + targetServer
         );
 
-        if (targetServer.equals(PRConfig.LIMBO_ID.get())) {
+        if (targetServer.equals(PRConfig.QUEUE_SERVER.get())) {
             continuation.resume();
             return;
         }
@@ -171,7 +171,7 @@ public class PlayerConnectionListener {
         );
         return player.getCurrentServer()
                 .map(server -> {
-                    if (server.getServerInfo().getName().equalsIgnoreCase(PRConfig.LIMBO_ID.get()))
+                    if (server.getServerInfo().getName().equalsIgnoreCase(PRConfig.QUEUE_SERVER.get()))
                         return CompletableFuture.completedFuture((Void) null); // No need to unload from Limbo
 
                     // Tell the OLD server to save the player

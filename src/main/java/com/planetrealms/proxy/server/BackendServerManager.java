@@ -75,11 +75,11 @@ public class BackendServerManager extends DataMapManager<String, ProtocolServerD
                 "Checking availability for backend " + serverId
                         + "; availability=" + availability.get(serverId));
 
-        if (serverId.equalsIgnoreCase(PRConfig.LIMBO_ID.get())) {
+        if (serverId.equalsIgnoreCase(PRConfig.QUEUE_SERVER.get())) {
             DEBUG_LOGGER.info(DebugSourceImpl.SERVER_ROUTING,
                     "Limbo server is always considered available"
             );
-            return INSTANCE.getServer().getServer(PRConfig.LIMBO_ID.get()).isPresent();
+            return INSTANCE.getServer().getServer(PRConfig.QUEUE_SERVER.get()).isPresent();
         }
 
         return availability.getOrDefault(

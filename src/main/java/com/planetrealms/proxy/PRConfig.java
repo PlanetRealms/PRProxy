@@ -20,7 +20,7 @@ public class PRConfig extends ConfigPropertyClass {
         );
     }
 
-    public static final ConfigProperty<String> LIMBO_ID = new ConfigProperty<>(String.class, "limbo-id");
+    public static final ConfigProperty<String> QUEUE_SERVER = new ConfigProperty<>(String.class, "queue-server");
 
     public static class MongoDB {
         public static final ConfigProperty<String> HOST = new ConfigProperty<>(String.class, "mongodb", "host");

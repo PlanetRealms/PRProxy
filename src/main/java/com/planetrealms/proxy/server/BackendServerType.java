@@ -27,8 +27,8 @@ public enum BackendServerType {
                         .map(s -> s.getServerInfo().getName())
                         .toList()
                 );
-                System.out.println("LIMBO ID = " + PRConfig.LIMBO_ID.get());
-                return PRProxy.INSTANCE.getServer().getServer(PRConfig.LIMBO_ID.get()).orElse(null);
+                System.out.println("LIMBO ID = " + PRConfig.QUEUE_SERVER.get());
+                return PRProxy.INSTANCE.getServer().getServer(PRConfig.QUEUE_SERVER.get()).orElse(null);
             }
     );
 
