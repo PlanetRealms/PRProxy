@@ -227,12 +227,11 @@ public class PlayerConnectionListener {
                         + event.getPlayer().getUsername()
         );
 
-        Player player = event.getPlayer();
-        UUID playerId = player.getUniqueId();
-        String username = player.getUsername();
+        final Player player = event.getPlayer();
+        final UUID playerId = player.getUniqueId();
+        final String username = player.getUsername();
 
-        PRProxyPlayer proxyPlayer =
-                this.proxyPlayerManager.getFromCache(playerId);
+        final PRProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
 
         if (proxyPlayer == null) {
             DEBUG_LOGGER.error(

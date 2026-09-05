@@ -108,6 +108,10 @@ public class SocialBalancedServerFinder implements BalancedServerFinder {
         );
 
         final List<ProtocolServerData> availableServers = servers.stream()
+                .peek(data -> DEBUG_LOGGER.info(
+                        DebugSourceImpl.SOCIAL_BALANCING,
+                        "Social server " + data.serverId() + " is above soft-cap: " + !this.isBelowSoftCap(data.serverId())
+                ))
                 .filter(data -> this.isBelowSoftCap(data.serverId()))
                 .toList();
 

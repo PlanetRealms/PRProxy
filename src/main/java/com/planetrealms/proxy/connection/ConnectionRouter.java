@@ -11,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
+import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 /**
  * Separates network admission from server selection.
@@ -24,6 +25,7 @@ public class ConnectionRouter {
             @NotNull PRProxyPlayer player,
             @Nullable BackendServerType targetType
     ) {
+        System.out.println("VELOCITY CONFIG = " + INSTANCE.getServer().getConfiguration().getAttemptConnectionOrder());
         if (targetType == null || targetType == BackendServerType.LIMBO)
             targetType = BackendServerType.LOBBY;
 
