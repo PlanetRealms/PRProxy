@@ -17,7 +17,7 @@ import java.time.Duration;
 public class QueueStatusNotifier {
 
     /**
-     * Updates the player's action bar with their current queue status.
+     * Updates the player's title and subtitle display with their current queue status.
      *
      * @param player       The player to notify.
      * @param position     The player's position in the queue.
@@ -28,17 +28,19 @@ public class QueueStatusNotifier {
     ) {
         final int safePosition = Math.max(position, 1);
 
-        final Component message = MiniMessage.miniMessage().deserialize(
-                "<yellow>Queue #<position>",
+        final Component mainTitle = Component.text("\uEFF3");
+        
+        final Component subtitle = MiniMessage.miniMessage().deserialize(
+                "<gray>Position: <#E7BE67><bold>#<position></bold></#E7BE67>",
                 Placeholder.parsed("position", String.valueOf(safePosition))
         );
 
         player.showTitle(Title.title(
-                message,
-                Component.empty(),
+                mainTitle,
+                subtitle,
                 Title.Times.times(
                         Duration.ZERO,
-                        QueueReleaseTask.RELEASE_INTERVAL,
+                        QueueReleaseTask.RELEASE_INTERVAL.minus(Duration.ofMillis(500)),
                         Duration.ZERO
                 )
         ));

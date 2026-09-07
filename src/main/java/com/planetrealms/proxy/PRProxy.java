@@ -144,11 +144,12 @@ public class PRProxy implements PRProtocolPlatform {
     private void initializeManagers() {
         this.gameServerManager = new GameServerManager();
         this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore, this.gameServerManager);
+        this.playerConnectionRouter = new PlayerConnectionRouter(this.gameServerManager);
+        // FIXME REMOVE!
         this.twoFactorAuthManager = new TwoFactorAuthManager();
         this.proxyPlanetManager = new ProxyPlanetManager();
         this.gameServerPingManager = new GameServerPingManager(this.gameServerManager);
         this.serverQueueManager = new ServerQueueManager();
-        this.playerConnectionRouter = new PlayerConnectionRouter(this.gameServerManager);
         this.proxyTradeManager = new ProxyTradeManager();
     }
 
