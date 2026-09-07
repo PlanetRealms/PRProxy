@@ -1,4 +1,4 @@
-package com.planetrealms.proxy.balancing;
+package com.planetrealms.proxy.server.downstream.balancing;
 
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.player.PRProxyPlayer;

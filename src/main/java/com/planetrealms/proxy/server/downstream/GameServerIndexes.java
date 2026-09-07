@@ -1,7 +1,7 @@
 package com.planetrealms.proxy.server.downstream;
 
 import com.planetrealms.commons.data.indexed.DataIndex;
-import com.planetrealms.proxy.balancing.impl.social.SocialServerState;
+import com.planetrealms.proxy.server.downstream.balancing.impl.social.SocialServerState;
 import lombok.experimental.UtilityClass;
 
 @UtilityClass
@@ -23,6 +23,6 @@ public class GameServerIndexes {
             DataIndex.ofMutable(
                     "activityState",
                     SocialGameServer::getActivityState,
-                    SocialGameServer::setActivityState
+                    (socialGameServer, newState) -> socialGameServer.activityState = newState
             );
 }

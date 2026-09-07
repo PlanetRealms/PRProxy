@@ -1,11 +1,13 @@
-package com.planetrealms.proxy.balancing.impl.social;
+package com.planetrealms.proxy.server.downstream.balancing.impl.social;
 
-import com.planetrealms.proxy.balancing.affinity.SocialAffinityProvider;
+import com.planetrealms.proxy.server.downstream.GameServerIndexes;
+import com.planetrealms.proxy.server.downstream.GameServerManager;
+import com.planetrealms.proxy.server.downstream.balancing.affinity.SocialAffinityProvider;
 import com.planetrealms.proxy.server.downstream.SocialGameServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.proxy.PRConfig.SocialBalance;
-import com.planetrealms.proxy.balancing.BalancedServerFinder;
+import com.planetrealms.proxy.server.downstream.balancing.BalancedServerFinder;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -14,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
+import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 /**
  * Selects a server using both load and social affinity.
@@ -24,7 +27,7 @@ import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 @RequiredArgsConstructor
 public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGameServer> {
     private final @NotNull SocialAffinityProvider affinityProvider;
-    
+
     @Override
     public @Nullable SocialGameServer findServer(
             @NotNull PRProxyPlayer player,
@@ -35,9 +38,9 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
                 "Finding social server for player " + player.getPlayerId()
         );
         List<ServerScore> candidates = servers.stream()
+                .filter(server -> server.getActivityState() != SocialServerState.RESERVE)
                 .map(server -> this.createScore(player, server))
                 .flatMap(Optional::stream)
-                .filter(candidate -> candidate.socialServer.getActivityState() != SocialServerState.RESERVE)
                 .toList();
 
         DEBUG_LOGGER.info(
@@ -47,9 +50,9 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
 
         if (candidates.isEmpty()) {
             final Optional<ServerScore> reserve = servers.stream()
+                    .filter(server -> server.getActivityState() == SocialServerState.RESERVE)
                     .map(server -> this.createScore(player, server))
                     .flatMap(Optional::stream)
-                    .filter(candidate -> candidate.socialServer.getActivityState() == SocialServerState.RESERVE)
                     .min(Comparator.comparingInt(ServerScore::players));
 
             if (reserve.isEmpty()) {
@@ -61,7 +64,7 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
             }
 
             final ServerScore promoted = reserve.get();
-            promoted.socialServer.setActivityState(SocialServerState.SEEDING);
+            INSTANCE.getGameServerManager().updateByValue(promoted.socialServer, GameServerIndexes.SOCIAL_SERVER_ACTIVITY_STATE_INDEX, SocialServerState.SEEDING);
             candidates = List.of(promoted);
 
             DEBUG_LOGGER.info(
@@ -98,14 +101,15 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
                 DebugSourceImpl.SOCIAL_BALANCING,
                 "Finding initial social server for player " + player.getPlayerId()
         );
-        
-        final List<SocialGameServer> availableServers = servers.stream()
-                .peek(data -> DEBUG_LOGGER.info(
-                        DebugSourceImpl.SOCIAL_BALANCING,
-                        "Social server " + data.getServerId() + " is above soft-cap: " + !this.isBelowSoftCap(data)
-                ))
-                .filter(this::isBelowSoftCap)
-                .toList();
+
+        final List<SocialGameServer> availableServers = new ArrayList<>();
+        for (SocialGameServer server : servers) {
+            if (this.isBelowSoftCap(server)) {
+                availableServers.add(server);
+            } else {
+                INSTANCE.getGameServerManager().updateByValue(server, GameServerIndexes.SOCIAL_SERVER_ACTIVITY_STATE_INDEX, SocialServerState.SOFT_CAP);
+            }
+        }
 
         if (availableServers.isEmpty()) {
             DEBUG_LOGGER.info(
@@ -122,7 +126,6 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
         );
         return this.findServer(player, availableServers);
     }
-
 
     private boolean isBelowSoftCap(@NotNull SocialGameServer socialServer) {
         return socialServer.getRegisteredServer()

@@ -1,4 +1,4 @@
-package com.planetrealms.proxy.balancing.impl.planet;
+package com.planetrealms.proxy.server.downstream.balancing.impl.planet;
 
 import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.server.downstream.GameServer;
@@ -6,7 +6,7 @@ import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.proxy.PRConfig.PlanetBalance;
-import com.planetrealms.proxy.balancing.BalancedServerFinder;
+import com.planetrealms.proxy.server.downstream.balancing.BalancedServerFinder;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

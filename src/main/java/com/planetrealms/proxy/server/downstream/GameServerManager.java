@@ -3,8 +3,7 @@ package com.planetrealms.proxy.server.downstream;
 import com.planetrealms.commons.data.indexed.IndexedDataMapManager;
 
 /**
- * Manager for GameServer entities, providing indexed access by server ID, type, status, and social server activity state.
- * Only {@link GameServerType#GAME_SERVERS} will be saved here as the other types don't have any PREvents instance to communicate with this proxy.
+ * Manager for GameServer entities, providing indexed access
  */
 public class GameServerManager extends IndexedDataMapManager<String, GameServer> {
 

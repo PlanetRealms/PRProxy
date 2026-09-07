@@ -4,10 +4,8 @@ import com.planetrealms.event.impl.rabbitmq.rpc.RPCResponse;
 import com.planetrealms.protocol.event.ProtocolRPCEventSubscriber;
 import com.planetrealms.protocol.event.server.UpstreamServerStartupEvent;
 import com.planetrealms.protocol.annotation.PRRemoteListener;
-import com.planetrealms.proxy.balancing.impl.social.SocialServerState;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.planetrealms.proxy.server.downstream.ProtocolServerFactory;
-import com.planetrealms.proxy.server.downstream.SocialGameServer;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.CompletableFuture;
@@ -22,10 +20,7 @@ public class UpstreamServerStartupListener implements ProtocolRPCEventSubscriber
     public @NotNull CompletableFuture<RPCResponse<?>> onEventInternal(@NotNull UpstreamServerStartupEvent event) {
         final var backendServer = ProtocolServerFactory.fromProtocol(event.getServerData());
         gameServerManager.add(backendServer);
-
-        if (backendServer instanceof SocialGameServer socialServer) 
-            socialServer.setActivityState(SocialServerState.RESERVE);
-
+        
         return CompletableFuture.completedFuture(RPCResponse.forEvent(event, true));
     }
 }

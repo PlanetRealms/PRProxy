@@ -1,10 +1,10 @@
 package com.planetrealms.proxy.server.downstream;
 
 import com.planetrealms.protocol.server.ProtocolServerType;
-import com.planetrealms.proxy.balancing.BalancedServerFinder;
-import com.planetrealms.proxy.balancing.affinity.DefaultSocialAffinityProvider;
-import com.planetrealms.proxy.balancing.impl.planet.PlanetBalancedServerFinder;
-import com.planetrealms.proxy.balancing.impl.social.SocialBalancedServerFinder;
+import com.planetrealms.proxy.server.downstream.balancing.BalancedServerFinder;
+import com.planetrealms.proxy.server.downstream.balancing.affinity.DefaultSocialAffinityProvider;
+import com.planetrealms.proxy.server.downstream.balancing.impl.planet.PlanetBalancedServerFinder;
+import com.planetrealms.proxy.server.downstream.balancing.impl.social.SocialBalancedServerFinder;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
