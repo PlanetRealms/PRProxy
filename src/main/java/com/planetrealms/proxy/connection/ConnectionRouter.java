@@ -1,46 +1,47 @@
 package com.planetrealms.proxy.connection;
 
-import com.planetrealms.proxy.connection.queue.ServerQueueManager;
-import com.planetrealms.proxy.server.BackendServerType;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.proxy.balancing.BalancedServerFinder;
 import com.planetrealms.proxy.player.PRProxyPlayer;
-import com.planetrealms.proxy.server.BackendServerManager;
+import com.planetrealms.proxy.server.downstream.GameServer;
+import com.planetrealms.proxy.server.downstream.GameServerIndexes;
+import com.planetrealms.proxy.server.downstream.GameServerManager;
+import com.planetrealms.proxy.server.downstream.GameServerType;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
-import static com.planetrealms.proxy.PRProxy.INSTANCE;
+import java.util.Set;
 
 /**
  * Separates network admission from server selection.
  */
 @RequiredArgsConstructor
 public class ConnectionRouter {
-    private final BackendServerManager backendServerManager;
-    private final ServerQueueManager serverQueueManager;
+    private final GameServerManager gameServerManager;
 
-    public @Nullable RegisteredServer chooseInitialServer(
+    public <S extends GameServer> @Nullable S chooseInitialServer(
             @NotNull PRProxyPlayer player,
-            @Nullable BackendServerType targetType
+            @NotNull GameServerType targetType
     ) {
-        System.out.println("VELOCITY CONFIG = " + INSTANCE.getServer().getConfiguration().getAttemptConnectionOrder());
-        if (!BackendServerType.GAME_SERVERS.contains(targetType))
-            targetType = BackendServerType.LOBBY;
+        final BalancedServerFinder<S> finder = (BalancedServerFinder<S>) targetType.getSorter();
+        final Set<S> servers = (Set<S>) this.getFilteredServers(targetType);
 
-        final RegisteredServer target = backendServerManager.findBestInitialServer(player, targetType);
+        return finder.findInitialServer(player, servers);
+    }
 
-        if (target == null) {
-            DEBUG_LOGGER.info(
-                    DebugSourceImpl.SERVER_ROUTING,
-                    "No initial server available for player " + player.getPlayerId()
-                            + " of type " + targetType + ". Player should enter the queue."
-            );
-            serverQueueManager.queue(player, targetType);
-            return backendServerManager.findBestServer(player, BackendServerType.QUEUE);
-        }
+    public <S extends GameServer> @Nullable S chooseServer(
+            @NotNull PRProxyPlayer player,
+            @NotNull GameServerType serverType
+    ) {
+        final BalancedServerFinder<S> finder = (BalancedServerFinder<S>) serverType.getSorter();
+        final Set<S> servers = (Set<S>) this.getFilteredServers(serverType);
 
-        return target;
+        return finder.findServer(player, servers);
+    }
+
+    private @NotNull Set<GameServer> getFilteredServers(
+            @NotNull GameServerType serverType
+    ) {
+        return gameServerManager.findBy(GameServerIndexes.SERVER_TYPE_INDEX, serverType);
     }
 }

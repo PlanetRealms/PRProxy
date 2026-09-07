@@ -1,11 +1,10 @@
 package com.planetrealms.proxy.connection.queue;
 
-import com.planetrealms.proxy.player.PRProxyPlayerManager;
+import com.planetrealms.proxy.connection.ConnectionRouter;
+import com.planetrealms.proxy.server.downstream.GameServer;
 import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.proxy.player.PRProxyPlayer;
-import com.planetrealms.proxy.server.BackendServerManager;
 import com.velocitypowered.api.scheduler.Scheduler;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -20,7 +19,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 public class QueueReleaseTask {
     private final ServerQueue queue;
     private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
-    private final BackendServerManager backend = INSTANCE.getBackendServerManager();
+    private final ConnectionRouter connectionRouter = INSTANCE.getConnectionRouter();
     private final AtomicBoolean scheduled = new AtomicBoolean();
 
     public void start() {
@@ -96,7 +95,7 @@ public class QueueReleaseTask {
             return;
         }
 
-        final RegisteredServer targetServer = backend.findBestInitialServer(
+        final GameServer targetServer = connectionRouter.chooseInitialServer(
                 proxyPlayer,
                 next.targetType()
         );
@@ -120,7 +119,7 @@ public class QueueReleaseTask {
                 "Releasing queued player "
                         + next.playerId()
                         + " to "
-                        + targetServer.getServerInfo().getName()
+                        + targetServer.getServerId()
         );
 
         QueueStatusNotifier.update(
@@ -138,7 +137,7 @@ public class QueueReleaseTask {
          * release prevents several queued players from being assigned based
          * on stale player-count data at the same time.
          */
-        online.createConnectionRequest(targetServer)
+        online.createConnectionRequest(targetServer.getRegisteredServer().orElseThrow())
                 .connectWithIndication()
                 .thenAccept(success -> {
                     if (success) {

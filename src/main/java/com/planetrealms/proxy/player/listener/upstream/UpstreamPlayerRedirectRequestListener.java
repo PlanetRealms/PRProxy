@@ -1,19 +1,19 @@
 package com.planetrealms.proxy.player.listener.upstream;
 
-import com.planetrealms.proxy.server.BackendServerType;
+import com.planetrealms.commons.utils.ColorUtils;
+import com.planetrealms.proxy.connection.ConnectionRouter;
+import com.planetrealms.proxy.server.downstream.GameServer;
+import com.planetrealms.proxy.server.downstream.GameServerType;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
 
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCResponse;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.protocol.annotation.PRRemoteListener;
 import com.planetrealms.protocol.event.ProtocolRPCEventSubscriber;
 import com.planetrealms.protocol.event.player.connection.UpstreamPlayerRedirectRequestEvent;
-import com.planetrealms.protocol.server.ProtocolServerType;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
-import com.planetrealms.proxy.server.BackendServerManager;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
@@ -25,13 +25,13 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 @PRRemoteListener(UpstreamPlayerRedirectRequestEvent.class)
 public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSubscriber<UpstreamPlayerRedirectRequestEvent> {
     private final ProxyServer proxy = INSTANCE.getServer();
-    private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
+    private final ConnectionRouter connectionRouter = INSTANCE.getConnectionRouter();
     private final PRProxyPlayerManager playerManager = INSTANCE.getProxyPlayerManager();
 
     @Override
     public @NotNull CompletableFuture<RPCResponse<?>> onEventInternal(@NotNull UpstreamPlayerRedirectRequestEvent event) {
         final UUID playerId = event.getPlayerId();
-        final ProtocolServerType serverType = event.getServerRedirectType();
+        final GameServerType serverType = GameServerType.fromProtocol(event.getServerRedirectType());
         final PRProxyPlayer proxyPlayer = this.playerManager.getFromCache(playerId);
 
         final Player player = this.proxy.getPlayer(playerId).orElse(null);
@@ -43,7 +43,7 @@ public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSu
             return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
         }
 
-        final RegisteredServer bestServer = this.backendServerManager.findBestServer(proxyPlayer, BackendServerType.getServerType(serverType));
+        final GameServer bestServer = this.connectionRouter.chooseServer(proxyPlayer, serverType);
         if (bestServer == null) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.PLAYER_CONNECTION,
@@ -52,9 +52,36 @@ public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSu
             return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
         }
 
-        if (event.isSendToServer())
-            player.createConnectionRequest(bestServer).fireAndForget();
+        final String serverId = bestServer.getServerId();
 
-        return CompletableFuture.completedFuture(RPCResponse.forEvent(event, bestServer.getServerInfo().getName()));
+        if (event.isSendToServer())
+            return player.createConnectionRequest(bestServer.getRegisteredServer().orElseThrow()).connect()
+                    .thenAccept(result -> {
+                        if (result.isSuccessful()) {
+                            DEBUG_LOGGER.info(
+                                    DebugSourceImpl.PLAYER_CONNECTION,
+                                    "Redirected player " + playerId + " to server " + serverId
+                            );
+                        } else {
+                            DEBUG_LOGGER.error(
+                                    DebugSourceImpl.PLAYER_CONNECTION,
+                                    "Failed to redirect player " + playerId + " to server " + serverId +
+                                            ". Reason: " + result.getReasonComponent()
+                                            .map(ColorUtils::stripColor)
+                                            .orElse("none")
+                            );
+                        }
+                    })
+                    .exceptionally(throwable -> {
+                        DEBUG_LOGGER.error(
+                                DebugSourceImpl.PLAYER_CONNECTION,
+                                "Exception occurred while redirecting player " + playerId + " to server " + serverId,
+                                throwable
+                        );
+                        return null;
+                    })
+                    .thenApply(_ -> RPCResponse.forEvent(event, bestServer.getServerId()));
+
+        return CompletableFuture.completedFuture(RPCResponse.forEvent(event, bestServer.getServerId()));
     }
 }

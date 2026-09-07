@@ -2,26 +2,29 @@ package com.planetrealms.proxy.player.listener;
 
 import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.connection.*;
-import com.planetrealms.proxy.server.BackendServerType;
+import com.planetrealms.proxy.connection.queue.ServerQueueManager;
+import com.planetrealms.proxy.server.downstream.GameServer;
+import com.planetrealms.proxy.server.downstream.GameServerManager;
+import com.planetrealms.proxy.server.downstream.GameServerType;
 import com.velocitypowered.api.event.Continuation;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
+import com.velocitypowered.api.event.player.ServerPreConnectEvent.ServerResult;
 import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.scheduler.Scheduler;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.protocol.annotation.PRListener;
 import com.planetrealms.protocol.event.planet.DownstreamPlanetRequestLoadEvent;
 import com.planetrealms.protocol.event.player.connection.*;
-import com.planetrealms.protocol.server.ProtocolServerType;
 import com.planetrealms.proxy.ProtocolEventBusType;
 import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
-import com.planetrealms.proxy.server.BackendServerManager;
 
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -31,11 +34,13 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 @PRListener
 public class PlayerConnectionListener {
-    private final BackendServerManager backendServerManager = INSTANCE.getBackendServerManager();
+    private final GameServerManager gameServerManager = INSTANCE.getGameServerManager();
     private final PRProxyPlayerManager proxyPlayerManager = INSTANCE.getProxyPlayerManager();
     private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();
     private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
+    private final ProxyServer proxyServer = INSTANCE.getServer();
     private final ConnectionRouter connectionRouter = INSTANCE.getConnectionRouter();
+    private final ServerQueueManager serverQueueManager = INSTANCE.getServerQueueManager();
 
     @Subscribe
     public void onPlayerLogin(LoginEvent event, Continuation continuation) {
@@ -84,7 +89,7 @@ public class PlayerConnectionListener {
                             + playerName
                             + ". Please report this error!"
             );
-            event.setResult(ServerPreConnectEvent.ServerResult.denied());
+            event.setResult(ServerResult.denied());
             continuation.resume();
             return;
         }
@@ -105,20 +110,19 @@ public class PlayerConnectionListener {
             return;
         }
 
-        var serverData = backendServerManager.get(targetServer);
+        var serverData = gameServerManager.get(targetServer);
         if (serverData == null) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.PLAYER_CONNECTION,
                     "No backend metadata for target server " + targetServer
                             + " on connect for " + playerName
             );
-            event.setResult(ServerPreConnectEvent.ServerResult.denied());
+            event.setResult(ServerResult.denied());
             continuation.resume();
             return;
         }
 
-        // FIXME not set on initial?
-        final ProtocolServerType serverType = serverData.serverType();
+        final GameServerType serverType = serverData.getServerType();
         proxyPlayer.setLastServerType(serverType);
 
         final boolean initialJoin = previousServer == null;
@@ -176,7 +180,7 @@ public class PlayerConnectionListener {
                             "Failed to load player data for " + playerName + ". Cancelling connection.",
                             ex
                     );
-                    event.setResult(ServerPreConnectEvent.ServerResult.denied());
+                    event.setResult(ServerResult.denied());
                     continuation.resume();
                     return null;
                 });
@@ -185,34 +189,57 @@ public class PlayerConnectionListener {
 
     /**
      * This is done because the {@link PlayerChooseInitialServerEvent} event is actually handled by VeloAuth and only when that plugin
-     * forwards the player from the auth server to {@link BackendServerType#QUEUE} we should recognize it as initial join and handle it accordingly.
+     * forwards the player from the auth server to the queue server we should recognize it as initial join and handle it accordingly.
      * That can mean putting the player on the game server or keep them in queue.
      */
-    private void handleInitialJoinAfterAuth(PRProxyPlayer proxyPlayer, ServerPreConnectEvent event, Continuation continuation) {
-        BackendServerType targetType = proxyPlayer.getLastServerType() != null
-                ? BackendServerType.getServerType(proxyPlayer.getLastServerType())
-                : null;
+    private void handleInitialJoinAfterAuth(PRProxyPlayer player, ServerPreConnectEvent event, Continuation continuation) {
         final String playerName = event.getPlayer().getUsername();
 
-        if (targetType == null || proxyPlayer.teleportToLobbyOnJoin()) {
-            targetType = BackendServerType.LOBBY;
+        final GameServerType targetType = player.teleportToLobbyOnJoin()
+                ? GameServerType.LOBBY
+                : player.getLastServerType() != null ? player.getLastServerType() : GameServerType.LOBBY;
 
+        final GameServer server = this.connectionRouter.chooseInitialServer(player, targetType);
+        if (server == null) {
             DEBUG_LOGGER.info(
-                    DebugSourceImpl.PLAYER_CONNECTION,
-                    "Player " + playerName
-                            + " is configured to teleport to LOBBY"
+                    DebugSourceImpl.SERVER_ROUTING,
+                    "No initial server available for player " + playerName
+                            + " of type " + targetType + ". Player should enter the queue."
             );
-        }
 
-        final RegisteredServer target = this.connectionRouter.chooseInitialServer(proxyPlayer, targetType);
+            this.proxyServer.getServer(PRConfig.QUEUE_SERVER.get())
+                    .ifPresentOrElse(queueServer -> {
+                                DEBUG_LOGGER.info(
+                                        DebugSourceImpl.PLAYER_CONNECTION,
+                                        "Sending player " + playerName + " to queue server " + queueServer.getServerInfo().getName()
+                                );
+                                serverQueueManager.queue(player, targetType);
+                            }, () -> {
+                                DEBUG_LOGGER.error(
+                                        DebugSourceImpl.PLAYER_CONNECTION,
+                                        "Queue server " + PRConfig.QUEUE_SERVER.get() + " is not registered. Cannot send player " + playerName + " to queue."
+                                );
+                                event.setResult(ServerResult.denied());
+                                continuation.resume();
+                            }
+                    );
+            return;
+        }
 
         DEBUG_LOGGER.info(
                 DebugSourceImpl.PLAYER_CONNECTION,
                 "Player " + playerName
                         + " will be sent to server "
-                        + (target != null ? target.getServerInfo().getName() : "null")
+                        + server
         );
-        event.setResult(target != null ? ServerPreConnectEvent.ServerResult.allowed(target) : ServerPreConnectEvent.ServerResult.denied());
+
+        final GameServerType serverType = server.getServerType();
+        player.setLastServerType(serverType);
+
+        event.setResult(server.getRegisteredServer()
+                .map(ServerResult::allowed)
+                .orElse(ServerResult.denied())
+        );
         continuation.resume();
     }
 
@@ -223,8 +250,8 @@ public class PlayerConnectionListener {
         );
         return player.getCurrentServer()
                 .map(server -> {
-                    if (!BackendServerType.GAME_SERVERS.contains(BackendServerType.getServerType(backendServerManager.get(server.getServerInfo().getName()).serverType())))
-                        return CompletableFuture.completedFuture((Void) null); // No need to unload from limbo servers
+                    if (gameServerManager.get(server.getServerInfo().getName()) == null)
+                        return CompletableFuture.completedFuture((Void) null); // No need to unload from non game servers
 
                     // Tell the OLD server to save the player
                     return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
@@ -247,19 +274,14 @@ public class PlayerConnectionListener {
 
         String serverId = this.proxyPlanetManager.getServerByPlanetId(planetId);
         if (serverId == null) {
-            final RegisteredServer bestServer = this.backendServerManager.findBestServer(proxyPlayer, BackendServerType.PLANETS);
+            final GameServer bestServer = this.connectionRouter.chooseServer(proxyPlayer, GameServerType.PLANETS);
             if (bestServer == null)
                 return CompletableFuture.failedFuture(
                         new RuntimeException("No planet server available to load planet " + planetId + " for player " + proxyPlayer.getPlayerId())
                 );
 
-            serverId = bestServer.getServerInfo().getName();
+            serverId = bestServer.getServerId();
         }
-
-        if (serverId == null)
-            return CompletableFuture.failedFuture(
-                    new RuntimeException("No planet server available to load planet " + planetId + " for player " + proxyPlayer.getPlayerId())
-            );
 
         System.out.println("Calling planet load to " + serverId);
         return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)

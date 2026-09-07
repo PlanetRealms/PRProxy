@@ -4,7 +4,7 @@ import com.planetrealms.commons.data.DataMapManager;
 import com.planetrealms.proxy.connection.queue.priority.PermissionQueuePriorityResolver;
 import com.planetrealms.proxy.connection.queue.priority.QueuePriorityResolver;
 import com.planetrealms.proxy.player.PRProxyPlayer;
-import com.planetrealms.proxy.server.BackendServerType;
+import com.planetrealms.proxy.server.downstream.GameServerType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
@@ -13,12 +13,13 @@ import org.jspecify.annotations.NonNull;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-public class ServerQueueManager extends DataMapManager<BackendServerType, ServerQueue> {
+public class ServerQueueManager extends DataMapManager<GameServerType, ServerQueue> {
     private final QueuePriorityResolver priorityResolver = new PermissionQueuePriorityResolver();
 
     public ServerQueueManager() {
-        super(BackendServerType.GAME_SERVERS.stream()
+        super(Stream.of(GameServerType.LOBBY, GameServerType.NETHER, GameServerType.PLANETS)
                 .collect(
                         Collectors.toMap(
                                 Function.identity(),
@@ -33,7 +34,7 @@ public class ServerQueueManager extends DataMapManager<BackendServerType, Server
 
     public void queue(
             @NotNull PRProxyPlayer player,
-            @NotNull BackendServerType targetType
+            @NotNull GameServerType targetType
     ) {
         final int priority = priorityResolver.resolve(player);
         // FIXME this won't skip the line!!
@@ -52,7 +53,7 @@ public class ServerQueueManager extends DataMapManager<BackendServerType, Server
     }
 
     @Override
-    public @NotNull ServerQueue get(@NonNull BackendServerType key) {
+    public @NotNull ServerQueue get(@NonNull GameServerType key) {
         return super.getOrThrow(key, () -> new IllegalArgumentException("No queue for server type: " + key));
     }
 
@@ -88,7 +89,7 @@ public class ServerQueueManager extends DataMapManager<BackendServerType, Server
      * @param playerId The UUID of the player to check.
      * @return The server type of the queue, or null if the player is not queued.
      */
-    public @Nullable BackendServerType getQueuedServerType(@NotNull UUID playerId) {
+    public @Nullable GameServerType getQueuedServerType(@NotNull UUID playerId) {
         return this.getValues().stream()
                 .filter(queue -> queue.position(playerId) >= 0)
                 .map(ServerQueue::getServerType)

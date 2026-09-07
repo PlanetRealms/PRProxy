@@ -2,7 +2,7 @@ package com.planetrealms.proxy.player;
 
 import com.planetrealms.morphia.annotations.Entity;
 import com.planetrealms.morphia.annotations.Id;
-import com.planetrealms.protocol.server.ProtocolServerType;
+import com.planetrealms.proxy.server.downstream.GameServerType;
 import lombok.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -21,7 +21,7 @@ import java.util.UUID;
 public class PRProxyPlayer {
     @Id
     private @NotNull UUID playerId;
-    private @Nullable ProtocolServerType lastServerType;
+    private @Nullable GameServerType lastServerType;
     private @Nullable UUID lastPlanetId;
     private @Nullable UUID planetId;
 
@@ -34,7 +34,7 @@ public class PRProxyPlayer {
      */
     public boolean teleportToLobbyOnJoin() {
         if (this.lastServerType == null
-                || this.lastServerType != ProtocolServerType.PLANETS
+                || this.lastServerType != GameServerType.PLANETS
                 || this.planetId == null)
             return true;
 

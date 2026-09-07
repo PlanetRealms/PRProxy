@@ -1,7 +1,7 @@
 package com.planetrealms.proxy.connection.queue;
 
 import com.planetrealms.protocol.DebugSourceImpl;
-import com.planetrealms.proxy.server.BackendServerType;
+import com.planetrealms.proxy.server.downstream.GameServerType;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -23,7 +23,7 @@ public class ServerQueue {
     private final QueueReleaseTask releaseTask = new QueueReleaseTask(this);
     
     @Getter
-    private final @NotNull BackendServerType serverType;
+    private final @NotNull GameServerType serverType;
 
     public void start() {
         releaseTask.start();

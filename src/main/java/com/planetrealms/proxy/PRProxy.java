@@ -2,9 +2,9 @@ package com.planetrealms.proxy;
 
 import com.google.gson.Gson;
 import com.google.inject.Inject;
-import com.planetrealms.proxy.balancing.impl.social.SocialServerStateManager;
 import com.planetrealms.proxy.connection.*;
 import com.planetrealms.proxy.connection.queue.ServerQueueManager;
+import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.planetrealms.proxy.test.ProxyTestInfrastructure;
 import com.rabbitmq.client.Channel;
 import com.velocitypowered.api.event.Subscribe;
@@ -45,8 +45,7 @@ import com.planetrealms.proxy.config.ConfigPropertyClass;
 import com.planetrealms.proxy.logger.DebugLoggerFactory;
 import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
-import com.planetrealms.proxy.server.BackendServerManager;
-import com.planetrealms.proxy.server.BackendServerPingManager;
+import com.planetrealms.proxy.server.downstream.GameServerPingManager;
 import com.planetrealms.proxy.trade.ProxyTradeManager;
 import com.planetrealms.proxy.two_factor_auth.TwoFactorAuthManager;
 import lombok.Getter;
@@ -76,11 +75,10 @@ public class PRProxy implements PRProtocolPlatform {
     private final Map<ProtocolEventBusType, ProtocolEventBus> eventBusMap = new EnumMap<>(ProtocolEventBusType.class);
     private TwoFactorAuthManager twoFactorAuthManager;
     private ProxyPlanetManager proxyPlanetManager;
-    private BackendServerManager backendServerManager;
-    private BackendServerPingManager backendServerPingManager;
+    private GameServerManager gameServerManager;
+    private GameServerPingManager gameServerPingManager;
     private ServerQueueManager serverQueueManager;
     private ConnectionRouter connectionRouter;
-    private SocialServerStateManager socialServerStateManager;
     // private final Logger logger;
     private final GsonFactory gsonFactory = new GsonFactory();
     private Gson gson;
@@ -140,16 +138,17 @@ public class PRProxy implements PRProtocolPlatform {
             throw new RuntimeException(e);
         }
     }
+    
+    // FIXME block cmds when on queue server unless he has perms
 
     private void initializeManagers() {
-        this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore);
+        this.gameServerManager = new GameServerManager();
+        this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore, this.gameServerManager);
         this.twoFactorAuthManager = new TwoFactorAuthManager();
         this.proxyPlanetManager = new ProxyPlanetManager();
-        this.backendServerManager = new BackendServerManager();
-        this.backendServerPingManager = new BackendServerPingManager();
+        this.gameServerPingManager = new GameServerPingManager(this.gameServerManager);
         this.serverQueueManager = new ServerQueueManager();
-        this.connectionRouter = new ConnectionRouter(this.backendServerManager, this.serverQueueManager);
-        this.socialServerStateManager = new SocialServerStateManager();
+        this.connectionRouter = new ConnectionRouter(this.gameServerManager);
         this.proxyTradeManager = new ProxyTradeManager();
     }
 
@@ -240,7 +239,7 @@ public class PRProxy implements PRProtocolPlatform {
     }
 
     private void startTasks() {
-        this.backendServerPingManager.startTask();
+        this.gameServerPingManager.startTask();
         this.serverQueueManager.startAll();
     }
 

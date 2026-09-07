@@ -1,6 +1,6 @@
 package com.planetrealms.proxy.connection.queue;
 
-import com.planetrealms.proxy.server.BackendServerType;
+import com.planetrealms.proxy.server.downstream.GameServerType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
@@ -13,7 +13,7 @@ public record QueuedPlayer(
         /*
           The type of backend server the player is waiting to connect to.
          */
-        @NotNull BackendServerType targetType,
+        @NotNull GameServerType targetType,
         /*
           The priority of the player in the queue.
          */

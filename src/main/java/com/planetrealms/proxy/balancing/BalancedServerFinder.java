@@ -1,14 +1,13 @@
 package com.planetrealms.proxy.balancing;
 
-import com.velocitypowered.api.proxy.server.RegisteredServer;
-import com.planetrealms.protocol.server.ProtocolServerData;
+import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
+import java.util.Collection;
 
-public interface BalancedServerFinder {
+public interface BalancedServerFinder<S extends GameServer> {
 
     /**
      * Used for normal server switches.
@@ -17,9 +16,9 @@ public interface BalancedServerFinder {
      * A server above the soft-cap may still be selected if it has
      * the best overall score.
      */
-    @Nullable RegisteredServer findServer(
+    @Nullable S findServer(
             @NotNull final PRProxyPlayer player,
-            @NotNull final List<@NotNull ProtocolServerData> servers
+            @NotNull final Collection<@NotNull S> servers
     );
 
     /**
@@ -28,9 +27,9 @@ public interface BalancedServerFinder {
      * The implementation must only return a server below its individual
      * soft-cap. An empty result means the player should enter the queue.
      */
-    default @Nullable RegisteredServer findInitialServer(
+    default @Nullable S findInitialServer(
             @NotNull final PRProxyPlayer player,
-            @NotNull final List<@NotNull ProtocolServerData> servers
+            @NotNull final Collection<@NotNull S> servers
     ) {
         return this.findServer(player, servers);
     }

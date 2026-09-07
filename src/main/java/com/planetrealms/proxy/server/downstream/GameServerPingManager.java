@@ -1,4 +1,4 @@
-package com.planetrealms.proxy.server;
+package com.planetrealms.proxy.server.downstream;
 
 import com.planetrealms.protocol.event.server.UpstreamServerPingResponseEvent;
 import com.velocitypowered.api.scheduler.ScheduledTask;
@@ -7,6 +7,7 @@ import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.protocol.event.server.DownstreamServerPingEvent;
 import com.planetrealms.proxy.PRConfig.KeepAlive;
 import com.planetrealms.proxy.ProtocolEventBusType;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
@@ -19,7 +20,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 /**
  * This class holds CompletableFutures for backend pinging.
  *
- * <p>When a ping is sent, all active servers from {@link BackendServerManager} are loaded with
+ * <p>When a ping is sent, all active servers from {@link GameServerManager} are loaded with
  * a CompletableFuture into the data map manager of this class.</p>
  *
  * <p>A server must reply within the (configurable) time to be considered active.
@@ -31,8 +32,9 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
  * <p>When all ping responses have been received, or time out, the task created
  * by the ping is canceled, whichever happens first.</p>
  */
-public class BackendServerPingManager
-        extends DataMapManager<String, CompletableFuture<Boolean>> {
+@RequiredArgsConstructor
+public class GameServerPingManager extends DataMapManager<String, CompletableFuture<Boolean>> {
+    private final @NotNull GameServerManager gameServerManager;
 
     public void startTask() {
         INSTANCE.getServer().getScheduler()
@@ -47,8 +49,7 @@ public class BackendServerPingManager
      * If all servers respond before this time is up, the task will be canceled early.
      */
     public void sendPing() {
-        final BackendServerManager backend = INSTANCE.getBackendServerManager();
-        final Map<String, CompletableFuture<Boolean>> round = backend.getKeys().stream()
+        final Map<String, CompletableFuture<Boolean>> round = gameServerManager.getKeys().stream()
                 .collect(Collectors.toMap(
                         serverId -> serverId,
                         _ -> new CompletableFuture<>()
@@ -70,13 +71,13 @@ public class BackendServerPingManager
 
         round.forEach((serverId, future) -> future.thenAccept(result -> {
             if (result) {
-                backend.markAvailable(serverId);
+                gameServerManager.updateByKey(serverId, GameServerIndexes.SERVER_STATUS_INDEX, GameServerStatus.AVAILABLE);
                 DEBUG_LOGGER.info(
                         DebugSourceImpl.BACKEND_PING,
                         "Backend " + serverId + " answered in time; keeping metadata and marking it available"
                 );
             } else {
-                backend.markUnavailable(serverId);
+                gameServerManager.updateByKey(serverId, GameServerIndexes.SERVER_STATUS_INDEX, GameServerStatus.UNAVAILABLE);
                 DEBUG_LOGGER.warn(
                         DebugSourceImpl.BACKEND_PING,
                         "Backend " + serverId
@@ -101,7 +102,7 @@ public class BackendServerPingManager
                                 "Backend " + serverId
                                         + " did not answer in time; keeping metadata but marking it unavailable"
                         );
-                        backend.markUnavailable(serverId);
+                        gameServerManager.updateByKey(serverId, GameServerIndexes.SERVER_STATUS_INDEX, GameServerStatus.UNAVAILABLE);
                         future.complete(false);
                     }
                 }))

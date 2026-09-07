@@ -5,7 +5,7 @@ import com.planetrealms.event.impl.rabbitmq.rpc.RPCEventSubscriber;
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCResponse;
 import com.planetrealms.proxy.PRProxy;
 import com.planetrealms.proxy.connection.queue.ServerQueueManager;
-import com.planetrealms.proxy.server.BackendServerType;
+import com.planetrealms.proxy.server.downstream.GameServerType;
 import com.planetrealms.testevents.proxy.PlayerQueueStatus;
 import com.planetrealms.testevents.proxy.impl.GetPlayerQueueStatusEvent;
 import com.velocitypowered.api.proxy.Player;
@@ -29,7 +29,7 @@ public final class GetPlayerQueueStatusTestListener implements RPCEventSubscribe
             ));
 
         final UUID playerId = player.getUniqueId();
-        final BackendServerType serverType = serverQueueManager.getQueuedServerType(playerId);
+        final GameServerType serverType = serverQueueManager.getQueuedServerType(playerId);
         final PlayerQueueStatus result = new PlayerQueueStatus(
                 serverQueueManager.isQueued(playerId),
                 serverQueueManager.position(playerId),
