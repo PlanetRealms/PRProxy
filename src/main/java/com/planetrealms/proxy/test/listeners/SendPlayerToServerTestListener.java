@@ -5,7 +5,7 @@ import com.planetrealms.event.impl.rabbitmq.rpc.RPCResponse;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.protocol.server.ProtocolServerData;
 import com.planetrealms.proxy.PRProxy;
-import com.planetrealms.proxy.connection.ConnectionRouter;
+import com.planetrealms.proxy.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerType;
@@ -23,7 +23,7 @@ import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 public final class SendPlayerToServerTestListener implements RPCEventSubscriber<SendPlayerToServerEvent> {
-    private final ConnectionRouter connectionRouter = INSTANCE.getConnectionRouter();
+    private final PlayerConnectionRouter playerConnectionRouter = INSTANCE.getPlayerConnectionRouter();
 
     @Override
     public @NotNull CompletableFuture<RPCResponse<?>> onEvent(@NotNull SendPlayerToServerEvent event) {
@@ -31,7 +31,7 @@ public final class SendPlayerToServerTestListener implements RPCEventSubscriber<
         final PRProxyPlayer proxyPlayer = PRProxy.INSTANCE.getProxyPlayerManager().getFromCache(player);
 
         if (proxyPlayer != null) {
-            final GameServer chosen = connectionRouter.chooseServer(proxyPlayer, GameServerType.fromProtocol(event.getTargetServerType()));
+            final GameServer chosen = playerConnectionRouter.chooseServer(proxyPlayer, GameServerType.fromProtocol(event.getTargetServerType()));
             if (chosen != null) {
                 final RegisteredServer server = chosen.getRegisteredServer().orElseThrow();
 

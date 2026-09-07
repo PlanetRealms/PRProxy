@@ -1,8 +1,8 @@
-package com.planetrealms.proxy.player.listener;
+package com.planetrealms.proxy.player.connection.listener;
 
 import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.connection.*;
-import com.planetrealms.proxy.connection.queue.ServerQueueManager;
+import com.planetrealms.proxy.player.connection.queue.ServerQueueManager;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.planetrealms.proxy.server.downstream.GameServerType;
@@ -39,7 +39,7 @@ public class PlayerConnectionListener {
     private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();
     private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
     private final ProxyServer proxyServer = INSTANCE.getServer();
-    private final ConnectionRouter connectionRouter = INSTANCE.getConnectionRouter();
+    private final PlayerConnectionRouter playerConnectionRouter = INSTANCE.getPlayerConnectionRouter();
     private final ServerQueueManager serverQueueManager = INSTANCE.getServerQueueManager();
 
     @Subscribe
@@ -199,7 +199,7 @@ public class PlayerConnectionListener {
                 ? GameServerType.LOBBY
                 : player.getLastServerType() != null ? player.getLastServerType() : GameServerType.LOBBY;
 
-        final GameServer server = this.connectionRouter.chooseInitialServer(player, targetType);
+        final GameServer server = this.playerConnectionRouter.chooseInitialServer(player, targetType);
         if (server == null) {
             DEBUG_LOGGER.info(
                     DebugSourceImpl.SERVER_ROUTING,
@@ -213,6 +213,7 @@ public class PlayerConnectionListener {
                                         DebugSourceImpl.PLAYER_CONNECTION,
                                         "Sending player " + playerName + " to queue server " + queueServer.getServerInfo().getName()
                                 );
+
                                 serverQueueManager.queue(player, targetType);
                             }, () -> {
                                 DEBUG_LOGGER.error(
@@ -274,7 +275,7 @@ public class PlayerConnectionListener {
 
         String serverId = this.proxyPlanetManager.getServerByPlanetId(planetId);
         if (serverId == null) {
-            final GameServer bestServer = this.connectionRouter.chooseServer(proxyPlayer, GameServerType.PLANETS);
+            final GameServer bestServer = this.playerConnectionRouter.chooseServer(proxyPlayer, GameServerType.PLANETS);
             if (bestServer == null)
                 return CompletableFuture.failedFuture(
                         new RuntimeException("No planet server available to load planet " + planetId + " for player " + proxyPlayer.getPlayerId())

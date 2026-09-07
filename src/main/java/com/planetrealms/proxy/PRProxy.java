@@ -3,7 +3,7 @@ package com.planetrealms.proxy;
 import com.google.gson.Gson;
 import com.google.inject.Inject;
 import com.planetrealms.proxy.connection.*;
-import com.planetrealms.proxy.connection.queue.ServerQueueManager;
+import com.planetrealms.proxy.player.connection.queue.ServerQueueManager;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.planetrealms.proxy.test.ProxyTestInfrastructure;
 import com.rabbitmq.client.Channel;
@@ -78,7 +78,7 @@ public class PRProxy implements PRProtocolPlatform {
     private GameServerManager gameServerManager;
     private GameServerPingManager gameServerPingManager;
     private ServerQueueManager serverQueueManager;
-    private ConnectionRouter connectionRouter;
+    private PlayerConnectionRouter playerConnectionRouter;
     // private final Logger logger;
     private final GsonFactory gsonFactory = new GsonFactory();
     private Gson gson;
@@ -148,7 +148,7 @@ public class PRProxy implements PRProtocolPlatform {
         this.proxyPlanetManager = new ProxyPlanetManager();
         this.gameServerPingManager = new GameServerPingManager(this.gameServerManager);
         this.serverQueueManager = new ServerQueueManager();
-        this.connectionRouter = new ConnectionRouter(this.gameServerManager);
+        this.playerConnectionRouter = new PlayerConnectionRouter(this.gameServerManager);
         this.proxyTradeManager = new ProxyTradeManager();
     }
 

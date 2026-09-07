@@ -1,7 +1,7 @@
-package com.planetrealms.proxy.player.listener.upstream;
+package com.planetrealms.proxy.player.connection.listener.upstream;
 
 import com.planetrealms.commons.utils.ColorUtils;
-import com.planetrealms.proxy.connection.ConnectionRouter;
+import com.planetrealms.proxy.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerType;
 import com.velocitypowered.api.proxy.Player;
@@ -25,7 +25,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 @PRRemoteListener(UpstreamPlayerRedirectRequestEvent.class)
 public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSubscriber<UpstreamPlayerRedirectRequestEvent> {
     private final ProxyServer proxy = INSTANCE.getServer();
-    private final ConnectionRouter connectionRouter = INSTANCE.getConnectionRouter();
+    private final PlayerConnectionRouter playerConnectionRouter = INSTANCE.getPlayerConnectionRouter();
     private final PRProxyPlayerManager playerManager = INSTANCE.getProxyPlayerManager();
 
     @Override
@@ -43,7 +43,7 @@ public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSu
             return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
         }
 
-        final GameServer bestServer = this.connectionRouter.chooseServer(proxyPlayer, serverType);
+        final GameServer bestServer = this.playerConnectionRouter.chooseServer(proxyPlayer, serverType);
         if (bestServer == null) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.PLAYER_CONNECTION,

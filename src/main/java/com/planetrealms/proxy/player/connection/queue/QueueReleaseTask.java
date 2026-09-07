@@ -1,6 +1,6 @@
-package com.planetrealms.proxy.connection.queue;
+package com.planetrealms.proxy.player.connection.queue;
 
-import com.planetrealms.proxy.connection.ConnectionRouter;
+import com.planetrealms.proxy.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.velocitypowered.api.proxy.Player;
 import com.planetrealms.protocol.DebugSourceImpl;
@@ -9,7 +9,7 @@ import com.velocitypowered.api.scheduler.Scheduler;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
@@ -17,9 +17,11 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 @RequiredArgsConstructor
 public class QueueReleaseTask {
+    public static final Duration RELEASE_INTERVAL = Duration.ofSeconds(3);
+    
     private final ServerQueue queue;
     private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
-    private final ConnectionRouter connectionRouter = INSTANCE.getConnectionRouter();
+    private final PlayerConnectionRouter playerConnectionRouter = INSTANCE.getPlayerConnectionRouter();
     private final AtomicBoolean scheduled = new AtomicBoolean();
 
     public void start() {
@@ -27,7 +29,7 @@ public class QueueReleaseTask {
                         INSTANCE,
                         _ -> this.requestRelease("periodic social-server capacity check")
                 )
-                .repeat(3, TimeUnit.SECONDS)
+                .repeat(RELEASE_INTERVAL)
                 .schedule();
     }
 
@@ -95,7 +97,7 @@ public class QueueReleaseTask {
             return;
         }
 
-        final GameServer targetServer = connectionRouter.chooseInitialServer(
+        final GameServer targetServer = playerConnectionRouter.chooseInitialServer(
                 proxyPlayer,
                 next.targetType()
         );
@@ -124,7 +126,6 @@ public class QueueReleaseTask {
 
         QueueStatusNotifier.update(
                 online,
-                next,
                 queue.position(
                         next.playerId()
                 )
@@ -171,7 +172,6 @@ public class QueueReleaseTask {
     ) {
         QueueStatusNotifier.update(
                 player,
-                entry,
                 queue.position(entry.playerId())
         );
     }

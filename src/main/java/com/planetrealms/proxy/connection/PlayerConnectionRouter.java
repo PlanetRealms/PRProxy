@@ -16,8 +16,8 @@ import java.util.Set;
  * Separates network admission from server selection.
  */
 @RequiredArgsConstructor
-public class ConnectionRouter {
-    private final GameServerManager gameServerManager;
+public class PlayerConnectionRouter {
+    private final @NotNull GameServerManager gameServerManager;
 
     public <S extends GameServer> @Nullable S chooseInitialServer(
             @NotNull PRProxyPlayer player,

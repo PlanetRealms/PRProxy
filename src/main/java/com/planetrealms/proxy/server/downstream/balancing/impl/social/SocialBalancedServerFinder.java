@@ -22,7 +22,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
  * Selects a server using both load and social affinity.
  * <p>
  * This class does not queue players. Queueing is network admission control
- * and belongs in ConnectionRouter/PlayerConnectionListener.
+ * and belongs in PlayerConnectionRouter/PlayerConnectionListener.
  */
 @RequiredArgsConstructor
 public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGameServer> {

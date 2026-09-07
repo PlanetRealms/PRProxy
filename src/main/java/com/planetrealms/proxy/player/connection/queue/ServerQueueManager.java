@@ -1,8 +1,8 @@
-package com.planetrealms.proxy.connection.queue;
+package com.planetrealms.proxy.player.connection.queue;
 
 import com.planetrealms.commons.data.DataMapManager;
-import com.planetrealms.proxy.connection.queue.priority.PermissionQueuePriorityResolver;
-import com.planetrealms.proxy.connection.queue.priority.QueuePriorityResolver;
+import com.planetrealms.proxy.player.connection.queue.priority.PermissionQueuePriorityResolver;
+import com.planetrealms.proxy.player.connection.queue.priority.QueuePriorityResolver;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.downstream.GameServerType;
 import org.jetbrains.annotations.NotNull;
@@ -31,17 +31,12 @@ public class ServerQueueManager extends DataMapManager<GameServerType, ServerQue
     public void startAll() {
         this.getValues().forEach(ServerQueue::start);
     }
-
+    
     public void queue(
             @NotNull PRProxyPlayer player,
             @NotNull GameServerType targetType
     ) {
         final int priority = priorityResolver.resolve(player);
-        // FIXME this won't skip the line!!
-        //  WE WILL PROBABLY NEED TO RETURN SOMETHING ELSE THAN NULL IF THE SERVER IS FULL. WE SHOULD PROBABLY STILL RETURN THE MOST SUITABLE SERVER
-        //  WRAPPED IN A CLASS WITH AN ENUM STATUS SAYING IF IT'S FULL OR WHATEVER. THEN THE CONNECTION ROUTER CAN DECIDE WHAT TO DO WITH THAT INFORMATION. 
-        //  MAYBE IT WILL STILL CONNECT THE PLAYER TO THE SERVER, OR MAYBE IT WILL QUEUE THEM DEPENING ON THEIR PRIORITY
-//        if (priority == -1) return;
         
         final var serverQueue = this.get(targetType);
         serverQueue.add(new QueuedPlayer(

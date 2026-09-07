@@ -1,4 +1,4 @@
-package com.planetrealms.proxy.connection.queue;
+package com.planetrealms.proxy.player.connection.queue;
 
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.proxy.server.downstream.GameServerType;
@@ -30,14 +30,6 @@ public class ServerQueue {
     }
 
     public void add(@NotNull QueuedPlayer player) {
-        // FIXME also an issue!
-        if (player.priority() == -1) {
-            DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                    "Player " + player.playerId()
-                            + " bypassed the queue for " + serverType.name());
-            return;
-        }
-
         queue.removeIf(entry -> entry.playerId().equals(player.playerId()));
         queue.add(player);
         queue.sort(ORDER);
@@ -46,7 +38,8 @@ public class ServerQueue {
                 "Queued player " + player.playerId()
                         + " for " + serverType.name()
                         + " with priority " + player.priority()
-                        + ", position " + position(player.playerId()));
+                        + ", position " + position(player.playerId())
+        );
     }
 
     public void remove(@NotNull UUID playerId) {

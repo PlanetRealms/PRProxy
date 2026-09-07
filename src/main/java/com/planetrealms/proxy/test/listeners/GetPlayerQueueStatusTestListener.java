@@ -4,7 +4,7 @@ package com.planetrealms.proxy.test.listeners;
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCEventSubscriber;
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCResponse;
 import com.planetrealms.proxy.PRProxy;
-import com.planetrealms.proxy.connection.queue.ServerQueueManager;
+import com.planetrealms.proxy.player.connection.queue.ServerQueueManager;
 import com.planetrealms.proxy.server.downstream.GameServerType;
 import com.planetrealms.testevents.proxy.PlayerQueueStatus;
 import com.planetrealms.testevents.proxy.impl.GetPlayerQueueStatusEvent;
