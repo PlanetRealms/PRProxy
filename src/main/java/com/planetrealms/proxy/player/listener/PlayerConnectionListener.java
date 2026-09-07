@@ -72,19 +72,36 @@ public class PlayerConnectionListener {
         );
         final Player player = event.getPlayer();
         final UUID playerId = player.getUniqueId();
+        final String playerName = player.getUsername();
 
         final RegisteredServer previousServer = event.getPreviousServer();
 
         final PRProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
+        if (proxyPlayer == null) {
+            DEBUG_LOGGER.error(
+                    DebugSourceImpl.PLAYER_DATA,
+                    "Unable to find player data for "
+                            + playerName
+                            + ". Please report this error!"
+            );
+            event.setResult(ServerPreConnectEvent.ServerResult.denied());
+            continuation.resume();
+            return;
+        }
 
         final String targetServer = event.getOriginalServer().getServerInfo().getName();
         DEBUG_LOGGER.info(
                 DebugSourceImpl.PLAYER_CONNECTION,
-                "Player " + event.getPlayer().getUsername() + " is connecting to server " + targetServer
+                "Player " + playerName + " is connecting to server " + targetServer
         );
 
-        if (targetServer.equals(PRConfig.QUEUE_SERVER.get())) {
+        if (targetServer.equals(PRConfig.AUTH_SERVER.get())) {
             continuation.resume();
+            return;
+        }
+
+        if (targetServer.equals(PRConfig.QUEUE_SERVER.get())) {
+            this.handleInitialJoinAfterAuth(proxyPlayer, event, continuation);
             return;
         }
 
@@ -93,13 +110,14 @@ public class PlayerConnectionListener {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.PLAYER_CONNECTION,
                     "No backend metadata for target server " + targetServer
-                            + " on connect for " + event.getPlayer().getUsername()
+                            + " on connect for " + playerName
             );
             event.setResult(ServerPreConnectEvent.ServerResult.denied());
             continuation.resume();
             return;
         }
 
+        // FIXME not set on initial?
         final ProtocolServerType serverType = serverData.serverType();
         proxyPlayer.setLastServerType(serverType);
 
@@ -114,7 +132,7 @@ public class PlayerConnectionListener {
                 .thenCompose(ignored -> {
                             DEBUG_LOGGER.info(
                                     DebugSourceImpl.PLAYER_CONNECTION,
-                                    "Handling server connect event for " + event.getPlayer().getUsername()
+                                    "Handling server connect event for " + playerName
                             );
                             return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                                     .postToServerAndWaitForResponse(
@@ -125,15 +143,15 @@ public class PlayerConnectionListener {
                 )
                 .thenCompose(result -> {
                     if (!result)
-                        throw new RuntimeException("Failed to load player data for " + player.getUsername());
+                        throw new RuntimeException("Failed to load player data for " + playerName);
 
                     return this.handlePlanetLogic(proxyPlayer);
                 })
-                .thenAccept(result -> {
+                .thenAccept(_ -> {
                             if (!initialJoin) {
                                 DEBUG_LOGGER.info(
                                         DebugSourceImpl.PLAYER_CONNECTION,
-                                        "Posting player switch server event for " + player.getUsername() + " from " + previousServer.getServerInfo().getName() + " to " + targetServer
+                                        "Posting player switch server event for " + playerName + " from " + previousServer.getServerInfo().getName() + " to " + targetServer
                                 );
                                 INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                                         .post(
@@ -147,7 +165,7 @@ public class PlayerConnectionListener {
 
                             DEBUG_LOGGER.info(
                                     DebugSourceImpl.PLAYER_CONNECTION,
-                                    "Successfully loaded player data and planet data for " + player.getUsername() + ". Continuing connection."
+                                    "Successfully loaded player data and planet data for " + playerName + ". Continuing connection."
                             );
                             continuation.resume();
                         }
@@ -155,13 +173,47 @@ public class PlayerConnectionListener {
                 .exceptionally(ex -> {
                     DEBUG_LOGGER.error(
                             DebugSourceImpl.PLAYER_CONNECTION,
-                            "Failed to load player data for " + player.getUsername() + ". Canceling connection.",
+                            "Failed to load player data for " + playerName + ". Cancelling connection.",
                             ex
                     );
                     event.setResult(ServerPreConnectEvent.ServerResult.denied());
                     continuation.resume();
                     return null;
                 });
+    }
+
+
+    /**
+     * This is done because the {@link PlayerChooseInitialServerEvent} event is actually handled by VeloAuth and only when that plugin
+     * forwards the player from the auth server to {@link BackendServerType#QUEUE} we should recognize it as initial join and handle it accordingly.
+     * That can mean putting the player on the game server or keep them in queue.
+     */
+    private void handleInitialJoinAfterAuth(PRProxyPlayer proxyPlayer, ServerPreConnectEvent event, Continuation continuation) {
+        BackendServerType targetType = proxyPlayer.getLastServerType() != null
+                ? BackendServerType.getServerType(proxyPlayer.getLastServerType())
+                : null;
+        final String playerName = event.getPlayer().getUsername();
+
+        if (targetType == null || proxyPlayer.teleportToLobbyOnJoin()) {
+            targetType = BackendServerType.LOBBY;
+
+            DEBUG_LOGGER.info(
+                    DebugSourceImpl.PLAYER_CONNECTION,
+                    "Player " + playerName
+                            + " is configured to teleport to LOBBY"
+            );
+        }
+
+        final RegisteredServer target = this.connectionRouter.chooseInitialServer(proxyPlayer, targetType);
+
+        DEBUG_LOGGER.info(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Player " + playerName
+                        + " will be sent to server "
+                        + (target != null ? target.getServerInfo().getName() : "null")
+        );
+        event.setResult(target != null ? ServerPreConnectEvent.ServerResult.allowed(target) : ServerPreConnectEvent.ServerResult.denied());
+        continuation.resume();
     }
 
     private CompletableFuture<Void> handleSourceRelease(Player player, boolean initialJoin) {
@@ -171,8 +223,8 @@ public class PlayerConnectionListener {
         );
         return player.getCurrentServer()
                 .map(server -> {
-                    if (server.getServerInfo().getName().equalsIgnoreCase(PRConfig.QUEUE_SERVER.get()))
-                        return CompletableFuture.completedFuture((Void) null); // No need to unload from Limbo
+                    if (!BackendServerType.GAME_SERVERS.contains(BackendServerType.getServerType(backendServerManager.get(server.getServerInfo().getName()).serverType())))
+                        return CompletableFuture.completedFuture((Void) null); // No need to unload from limbo servers
 
                     // Tell the OLD server to save the player
                     return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
@@ -180,7 +232,7 @@ public class PlayerConnectionListener {
                                     new DownstreamPlayerUnloadRequestEvent(player.getUniqueId(), !initialJoin),
                                     server.getServerInfo().getName()
                             )
-                            .thenApply(v -> (Void) null);
+                            .thenApply(_ -> (Void) null);
                 })
                 .orElse(CompletableFuture.completedFuture(null)); // Initial join path
     }
@@ -215,57 +267,7 @@ public class PlayerConnectionListener {
                         new DownstreamPlanetRequestLoadEvent(planetId, proxyPlayer.getPlayerId()),
                         serverId
                 )
-                .thenApply(res -> null);
-    }
-
-
-    @Subscribe
-    public void onChooseInitial(PlayerChooseInitialServerEvent event) {
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.PLAYER_CONNECTION,
-                "Handling choose initial server event for "
-                        + event.getPlayer().getUsername()
-        );
-
-        final Player player = event.getPlayer();
-        final UUID playerId = player.getUniqueId();
-        final String username = player.getUsername();
-
-        final PRProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
-
-        if (proxyPlayer == null) {
-            DEBUG_LOGGER.error(
-                    DebugSourceImpl.PLAYER_DATA,
-                    "Unable to find player data for "
-                            + username
-                            + ". Please report this error!"
-            );
-            return;
-        }
-
-        BackendServerType targetType = proxyPlayer.getLastServerType() != null
-                ? BackendServerType.getServerType(proxyPlayer.getLastServerType())
-                : null;
-
-        if (proxyPlayer.teleportToLobbyOnJoin()) {
-            targetType = BackendServerType.LOBBY;
-
-            DEBUG_LOGGER.info(
-                    DebugSourceImpl.PLAYER_CONNECTION,
-                    "Player " + username
-                            + " is configured to teleport to LOBBY"
-            );
-        }
-
-        final RegisteredServer target = this.connectionRouter.chooseInitialServer(proxyPlayer, targetType);
-
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.PLAYER_CONNECTION,
-                "Player " + username
-                        + " will be sent to server "
-                        + (target != null ? target.getServerInfo().getName() : "null")
-        );
-        event.setInitialServer(target);
+                .thenApply(_ -> null);
     }
 
     @Subscribe

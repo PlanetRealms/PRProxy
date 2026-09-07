@@ -118,7 +118,7 @@ public class SocialBalancedServerFinder implements BalancedServerFinder {
         if (availableServers.isEmpty()) {
             DEBUG_LOGGER.info(
                     DebugSourceImpl.SOCIAL_BALANCING,
-                    "All social servers are at or above soft-cap for player "
+                    "All " + servers.size() + " social servers are at or above soft-cap for player "
                             + player.getPlayerId()
             );
             return null;

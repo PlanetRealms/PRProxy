@@ -21,7 +21,9 @@ public class PRConfig extends ConfigPropertyClass {
     }
 
     public static final ConfigProperty<String> QUEUE_SERVER = new ConfigProperty<>(String.class, "queue-server");
+    public static final ConfigProperty<String> AUTH_SERVER = new ConfigProperty<>(String.class, "auth-server");
 
+    
     public static class MongoDB {
         public static final ConfigProperty<String> HOST = new ConfigProperty<>(String.class, "mongodb", "host");
         public static final ConfigProperty<Integer> PORT = new ConfigProperty<>(Integer.class, "mongodb", "port");

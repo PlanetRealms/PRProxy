@@ -26,7 +26,7 @@ public class ConnectionRouter {
             @Nullable BackendServerType targetType
     ) {
         System.out.println("VELOCITY CONFIG = " + INSTANCE.getServer().getConfiguration().getAttemptConnectionOrder());
-        if (targetType == null || targetType == BackendServerType.LIMBO)
+        if (!BackendServerType.GAME_SERVERS.contains(targetType))
             targetType = BackendServerType.LOBBY;
 
         final RegisteredServer target = backendServerManager.findBestInitialServer(player, targetType);
@@ -38,7 +38,7 @@ public class ConnectionRouter {
                             + " of type " + targetType + ". Player should enter the queue."
             );
             serverQueueManager.queue(player, targetType);
-            return backendServerManager.findBestServer(player, BackendServerType.LIMBO);
+            return backendServerManager.findBestServer(player, BackendServerType.QUEUE);
         }
 
         return target;

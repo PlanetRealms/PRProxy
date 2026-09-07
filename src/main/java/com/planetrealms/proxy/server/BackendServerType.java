@@ -20,16 +20,13 @@ public enum BackendServerType {
     LOBBY(ProtocolServerType.LOBBY, new SocialBalancedServerFinder(new DefaultSocialAffinityProvider())),
     PLANETS(ProtocolServerType.PLANETS, new PlanetBalancedServerFinder()),
     NETHER(ProtocolServerType.NETHER, new SocialBalancedServerFinder(new DefaultSocialAffinityProvider())),
-    LIMBO(
-            ProtocolServerType.LIMBO,
-            (_, _) -> {
-                System.out.println("SERVERS = " + PRProxy.INSTANCE.getServer().getAllServers().stream()
-                        .map(s -> s.getServerInfo().getName())
-                        .toList()
-                );
-                System.out.println("LIMBO ID = " + PRConfig.QUEUE_SERVER.get());
-                return PRProxy.INSTANCE.getServer().getServer(PRConfig.QUEUE_SERVER.get()).orElse(null);
-            }
+    QUEUE(
+            ProtocolServerType.QUEUE,
+            (_, _) -> PRProxy.INSTANCE.getServer().getServer(PRConfig.QUEUE_SERVER.get()).orElse(null)
+    ),
+    AUTH(
+            ProtocolServerType.AUTH,
+            (_, _) -> PRProxy.INSTANCE.getServer().getServer(PRConfig.AUTH_SERVER.get()).orElse(null)
     );
 
     private final @NotNull ProtocolServerType protocolType;
@@ -43,7 +40,8 @@ public enum BackendServerType {
             case LOBBY -> LOBBY;
             case PLANETS -> PLANETS;
             case NETHER -> NETHER;
-            case LIMBO -> LIMBO;
+            case QUEUE -> QUEUE;
+            case AUTH -> AUTH;
             case PROXY -> throw new IllegalArgumentException("PROXY is not a backend server type");
         };
     }

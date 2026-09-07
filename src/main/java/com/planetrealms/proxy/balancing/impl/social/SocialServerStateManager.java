@@ -37,7 +37,7 @@ public class SocialServerStateManager {
             DEBUG_LOGGER.info(
                     DebugSourceImpl.SOCIAL_BALANCING,
                     "Changed social server " + serverId
-                            + " from " + old + " to " + state
+                            + "state  from " + old + " to " + state
             );
         }
     }
