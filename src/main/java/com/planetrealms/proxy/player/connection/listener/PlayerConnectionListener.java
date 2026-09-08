@@ -215,15 +215,17 @@ public class PlayerConnectionListener {
                                 );
 
                                 serverQueueManager.queue(player, targetType);
+                                event.setResult(ServerResult.allowed(queueServer));
                             }, () -> {
                                 DEBUG_LOGGER.error(
                                         DebugSourceImpl.PLAYER_CONNECTION,
                                         "Queue server " + PRConfig.QUEUE_SERVER.get() + " is not registered. Cannot send player " + playerName + " to queue."
                                 );
                                 event.setResult(ServerResult.denied());
-                                continuation.resume();
                             }
                     );
+            
+            continuation.resume();
             return;
         }
 
