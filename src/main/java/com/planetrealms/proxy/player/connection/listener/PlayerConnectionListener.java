@@ -63,6 +63,8 @@ public class PlayerConnectionListener {
                             PRPlayer = new PRProxyPlayer(playerId);
                             this.proxyPlayerManager.add(playerId, PRPlayer);
                         }
+                        
+                        PRPlayer.setPlayerName(player.getUsername());
 
                         continuation.resume();
                     } catch (Exception ex) {
