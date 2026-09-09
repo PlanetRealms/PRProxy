@@ -90,8 +90,8 @@ public class PRProxyPlayerManager extends MongoDataMapManager<UUID, PRProxyPlaye
     public void setPlayerPlanetId(@NotNull UUID playerId, @Nullable UUID planetId) {
         System.out.println("Changing planet ID for " + playerId + " to " + planetId);
 
-        final PRProxyPlayer PRPlayer = this.getFromCache(playerId);
-        PRPlayer.setPlanetId(planetId);
+        final PRProxyPlayer prPlayer = this.getFromCache(playerId);
+        prPlayer.setPlanetId(planetId);
     }
 
     /**
@@ -101,7 +101,7 @@ public class PRProxyPlayerManager extends MongoDataMapManager<UUID, PRProxyPlaye
      * @param gameServer Server that they disconnected from, can be null if they were not connected to any server
      */
     public void unloadPlayer(@NotNull UUID playerId, @Nullable GameServer gameServer, @Nullable UUID lastPlanetId) {
-        final PRProxyPlayer PRPlayer = this.getFromCache(playerId);
+        final PRProxyPlayer prPlayer = this.getFromCache(playerId);
 
         DEBUG_LOGGER.debug(
                 DebugSourceImpl.PLAYER_DATA,
@@ -109,12 +109,12 @@ public class PRProxyPlayerManager extends MongoDataMapManager<UUID, PRProxyPlaye
         );
 
         if (gameServer != null) {
-            PRPlayer.setLastServerType(gameServer.getServerType());
-            PRPlayer.setLastPlanetId(lastPlanetId);
+            prPlayer.setLastServerType(gameServer.getServerType());
+            prPlayer.setLastPlanetId(lastPlanetId);
         }
 
         this.removeFromCache(playerId);
-        this.saveValue(PRPlayer);
+        this.saveValue(prPlayer);
         
         DEBUG_LOGGER.debug(
                 DebugSourceImpl.PLAYER_DATA,

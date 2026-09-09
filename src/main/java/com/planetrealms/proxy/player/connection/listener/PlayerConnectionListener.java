@@ -56,15 +56,15 @@ public class PlayerConnectionListener {
                         final Player player = event.getPlayer();
                         final UUID playerId = player.getUniqueId();
                         // this will also preload the player data
-                        PRProxyPlayer PRPlayer = this.proxyPlayerManager.get(playerId, true);
+                        PRProxyPlayer prPlayer = this.proxyPlayerManager.get(playerId, true);
 
                         // if the player is not in the database, create a new PRProxyPlayer instance
-                        if (PRPlayer == null) {
-                            PRPlayer = new PRProxyPlayer(playerId);
-                            this.proxyPlayerManager.add(playerId, PRPlayer);
+                        if (prPlayer == null) {
+                            prPlayer = new PRProxyPlayer(playerId);
+                            this.proxyPlayerManager.add(playerId, prPlayer);
                         }
                         
-                        PRPlayer.setPlayerName(player.getUsername());
+                        prPlayer.setPlayerName(player.getUsername());
 
                         continuation.resume();
                     } catch (Exception ex) {
