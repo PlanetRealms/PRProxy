@@ -30,10 +30,6 @@ balancing:
     # This is not a hard limit. It does not disconnect players, prevent
     # existing players from switching servers, or stop a server from being
     # selected during normal in-network balancing.
-    #
-    # In production, "1" is probably only useful for testing. With multiple
-    # social servers, it causes each server to fill with one player before
-    # new players are queued.
     soft-cap: 70
 
     # Controls how strongly backend population affects server selection.
@@ -56,7 +52,7 @@ balancing:
     #
     # Because soft-cap is currently 1, this value has a very strong effect:
     # one player already represents 100% of the reference load.
-    load-weight: 10.0
+    load-weight: 2
 
     # Controls the score bonus for friends currently connected to a candidate
     # social backend.

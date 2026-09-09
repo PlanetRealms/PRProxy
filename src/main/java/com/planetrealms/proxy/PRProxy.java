@@ -149,6 +149,7 @@ public class PRProxy implements PRProtocolPlatform {
         this.twoFactorAuthManager = new TwoFactorAuthManager();
         this.proxyPlanetManager = new ProxyPlanetManager();
         this.gameServerPingManager = new GameServerPingManager(this.gameServerManager);
+        // FIXME WRITE PROPER BOT TESTS FOR THIS AND ALSO FALLBACK AND EVERYTHING POSSIBLE REALLY
         this.serverQueueManager = new ServerQueueManager(this.server);
         this.proxyTradeManager = new ProxyTradeManager();
     }
