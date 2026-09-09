@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.*;
 
@@ -19,20 +20,29 @@ public class ServerQueue {
             .thenComparingLong(QueuedPlayer::queuedAt)
             .thenComparing(QueuedPlayer::playerId);
 
-    private final List<QueuedPlayer> queue = new ArrayList<>();
+    private final TreeSet<QueuedPlayer> queue = new TreeSet<>(ORDER);
+    private final Map<UUID, QueuedPlayer> lookup = new HashMap<>();
+
     private final QueueReleaseTask releaseTask = new QueueReleaseTask(this);
-    
+    private final QueuePosNotifyTask notifyTask = new QueuePosNotifyTask(this);
+
     @Getter
     private final @NotNull GameServerType serverType;
 
     public void start() {
         releaseTask.start();
+        notifyTask.start();
     }
 
     public void add(@NotNull QueuedPlayer player) {
-        queue.removeIf(entry -> entry.playerId().equals(player.playerId()));
+        // Remove existing entry for this player if present
+        final QueuedPlayer existing = lookup.remove(player.playerId());
+        if (existing != null) {
+            queue.remove(existing);
+        }
+
         queue.add(player);
-        queue.sort(ORDER);
+        lookup.put(player.playerId(), player);
 
         DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
                 "Queued player " + player.playerId()
@@ -43,20 +53,39 @@ public class ServerQueue {
     }
 
     public void remove(@NotNull UUID playerId) {
-        queue.removeIf(entry -> entry.playerId().equals(playerId));
+        final QueuedPlayer existing = lookup.remove(playerId);
+        if (existing != null) {
+            queue.remove(existing);
+        }
     }
 
     public int position(@NotNull UUID playerId) {
-        for (int index = 0; index < queue.size(); index++) {
-            if (queue.get(index).playerId().equals(playerId)) {
-                return index + 1;
-            }
+        final QueuedPlayer target = lookup.get(playerId);
+        if (target == null) {
+            return -1;
         }
 
+        int index = 0;
+        for (QueuedPlayer entry : queue) {
+            if (entry.equals(target)) {
+                return index + 1;
+            }
+            index++;
+        }
+
+        // Fallback (should not happen if lookup and queue are consistent)
         return -1;
     }
 
     public @Nullable QueuedPlayer next() {
-        return queue.isEmpty() ? null : queue.getFirst();
+        return queue.isEmpty() ? null : queue.first();
+    }
+
+    /**
+     * Returns all queued players in order (highest priority / longest waiting first).
+     */
+    @Unmodifiable
+    public @NotNull List<@NotNull QueuedPlayer> getQueuedPlayers() {
+        return List.copyOf(queue);
     }
 }

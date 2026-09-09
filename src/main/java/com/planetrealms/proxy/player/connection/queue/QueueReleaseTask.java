@@ -18,7 +18,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 @RequiredArgsConstructor
 public class QueueReleaseTask {
     public static final Duration RELEASE_INTERVAL = Duration.ofSeconds(3);
-    
+
     private final ServerQueue queue;
     private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
     private final PlayerConnectionRouter playerConnectionRouter = INSTANCE.getPlayerConnectionRouter();
@@ -112,7 +112,6 @@ public class QueueReleaseTask {
                             + "; player remains queued"
             );
 
-            this.updateStatus(online, next);
             return;
         }
 
@@ -122,13 +121,6 @@ public class QueueReleaseTask {
                         + next.playerId()
                         + " to "
                         + targetServer.getServerId()
-        );
-
-        QueueStatusNotifier.update(
-                online,
-                queue.position(
-                        next.playerId()
-                )
         );
 
         /*
@@ -150,7 +142,11 @@ public class QueueReleaseTask {
                                         + next.playerId()
                         );
                     } else {
-                        this.updateStatus(online, next);
+                        DEBUG_LOGGER.warn(
+                                DebugSourceImpl.QUEUE,
+                                "Failed to release queued player due to connection failure "
+                                        + next.playerId()
+                        );
                     }
                 })
                 .exceptionally(error -> {
@@ -161,18 +157,7 @@ public class QueueReleaseTask {
                             error
                     );
 
-                    this.updateStatus(online, next);
                     return null;
                 });
-    }
-
-    private void updateStatus(
-            @NotNull Player player,
-            @NotNull QueuedPlayer entry
-    ) {
-        QueueStatusNotifier.update(
-                player,
-                queue.position(entry.playerId())
-        );
     }
 }
