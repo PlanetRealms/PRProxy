@@ -2,6 +2,7 @@ package com.planetrealms.proxy.player;
 
 import com.planetrealms.morphia.annotations.Entity;
 import com.planetrealms.morphia.annotations.Id;
+import com.planetrealms.morphia.annotations.Indexed;
 import com.planetrealms.proxy.server.downstream.GameServerType;
 import lombok.*;
 import org.jetbrains.annotations.NotNull;
@@ -21,6 +22,8 @@ import java.util.UUID;
 public class PRProxyPlayer {
     @Id
     private @NotNull UUID playerId;
+    @Indexed
+    private @NotNull String playerName;
     private @Nullable GameServerType lastServerType;
     private @Nullable UUID lastPlanetId;
     private @Nullable UUID planetId;

@@ -1,50 +1,86 @@
 package com.planetrealms.proxy.player.connection.queue;
 
 import com.planetrealms.commons.data.DataMapManager;
+import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.player.connection.queue.priority.PermissionQueuePriorityResolver;
 import com.planetrealms.proxy.player.connection.queue.priority.QueuePriorityResolver;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.downstream.GameServerType;
+import com.velocitypowered.api.proxy.ProxyServer;
+import com.velocitypowered.api.proxy.server.RegisteredServer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 import org.jspecify.annotations.NonNull;
 
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
+
 public class ServerQueueManager extends DataMapManager<GameServerType, ServerQueue> {
     private final QueuePriorityResolver priorityResolver = new PermissionQueuePriorityResolver();
+    private final @NotNull ProxyServer server;
 
-    public ServerQueueManager() {
+    public ServerQueueManager(@NotNull ProxyServer proxyServer) {
         super(Stream.of(GameServerType.LOBBY, GameServerType.NETHER, GameServerType.PLANETS)
                 .collect(
                         Collectors.toMap(
                                 Function.identity(),
                                 ServerQueue::new
                         )
-                ));
+                )
+        );
+        this.server = proxyServer;
     }
 
     public void startAll() {
         this.getValues().forEach(ServerQueue::start);
     }
-    
-    public void queue(
+
+    /**
+     * Queues a player for a specific game server type.
+     *
+     * @param player     The player to queue.
+     * @param targetType The type of game server the player is queuing for.
+     * @return An Optional containing the RegisteredServer if the queue server is registered, or an empty Optional if not.
+     * @implSpec This method does not move the player to the queue server; it only adds them to the appropriate server queue.
+     * The actual transfer should be handled by the caller after checking the returned Optional.
+     */
+    public @NotNull Optional<@NotNull RegisteredServer> queue(
             @NotNull PRProxyPlayer player,
             @NotNull GameServerType targetType
     ) {
-        final int priority = priorityResolver.resolve(player);
-        
-        final var serverQueue = this.get(targetType);
-        serverQueue.add(new QueuedPlayer(
-                player.getPlayerId(),
-                targetType,
-                priority,
-                System.currentTimeMillis()
-        ));
+        final Optional<RegisteredServer> optServer = this.server.getServer(PRConfig.QUEUE_SERVER.get());
+
+        if (optServer.isPresent()) {
+            final RegisteredServer queueServer = optServer.get();
+            DEBUG_LOGGER.info(
+                    DebugSourceImpl.PLAYER_CONNECTION,
+                    "Sending player " + player.getPlayerName() + " to queue server " + queueServer.getServerInfo().getName()
+            );
+
+            final int priority = priorityResolver.resolve(player);
+
+            final var serverQueue = this.get(targetType);
+            serverQueue.add(new QueuedPlayer(
+                    player.getPlayerId(),
+                    targetType,
+                    priority,
+                    System.currentTimeMillis()
+            ));
+            return optServer;
+        }
+
+        DEBUG_LOGGER.error(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Queue server " + PRConfig.QUEUE_SERVER.get() + " is not registered. Cannot send player " + player.getPlayerName() + " to queue."
+        );
+        return optServer;
     }
 
     @Override

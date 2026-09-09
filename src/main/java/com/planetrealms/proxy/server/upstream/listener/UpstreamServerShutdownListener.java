@@ -4,7 +4,9 @@ import com.planetrealms.protocol.event.ProtocolEventSubscriber;
 import com.planetrealms.protocol.event.server.UpstreamServerShutdownEvent;
 import com.planetrealms.protocol.annotation.PRRemoteListener;
 import com.planetrealms.proxy.planet.ProxyPlanetManager;
+import com.planetrealms.proxy.server.downstream.GameServerIndexes;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
+import com.planetrealms.proxy.server.downstream.GameServerStatus;
 import com.planetrealms.proxy.trade.ProxyTradeManager;
 import org.jetbrains.annotations.NotNull;
 
@@ -19,7 +21,7 @@ public class UpstreamServerShutdownListener implements ProtocolEventSubscriber<U
     @Override
     public void onEventInternal(@NotNull UpstreamServerShutdownEvent event) {
         final String serverId = event.getOriginServerId();
-        this.gameServerManager.removeByKey(serverId);
+        this.gameServerManager.updateByKey(serverId, GameServerIndexes.SERVER_STATUS_INDEX, GameServerStatus.SHUTDOWN);
         this.proxyPlanetManager.remove(serverId);
 
         this.proxyTradeManager.getValues().stream()

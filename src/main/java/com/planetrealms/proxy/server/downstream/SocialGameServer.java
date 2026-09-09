@@ -5,7 +5,7 @@ import lombok.*;
 import org.jetbrains.annotations.NotNull;
 
 @Getter
-@ToString
+@ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = true)
 public class SocialGameServer extends GameServer {
     protected @NotNull SocialServerState activityState = SocialServerState.RESERVE;

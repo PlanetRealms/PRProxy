@@ -114,7 +114,7 @@ mongodb:
 
 keep-alive:
   timeout: 5000
-  interval: 60000
+  interval: 10000
 
 planet-balance:
   planet-factor: 1.2

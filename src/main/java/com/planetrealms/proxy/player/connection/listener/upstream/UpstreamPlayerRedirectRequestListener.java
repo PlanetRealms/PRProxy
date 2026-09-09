@@ -14,8 +14,10 @@ import com.planetrealms.protocol.event.ProtocolRPCEventSubscriber;
 import com.planetrealms.protocol.event.player.connection.UpstreamPlayerRedirectRequestEvent;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
+import com.velocitypowered.api.proxy.server.RegisteredServer;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -54,8 +56,17 @@ public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSu
 
         final String serverId = bestServer.getServerId();
 
+        final Optional<RegisteredServer> optBestServer = bestServer.getRegisteredServer();
+        if (optBestServer.isEmpty()) {
+            DEBUG_LOGGER.error(
+                    DebugSourceImpl.PLAYER_CONNECTION,
+                    "Game server " + serverId + " is not running in the proxy when trying to redirect player " + playerId
+            );
+            return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
+        }
+        
         if (event.isSendToServer())
-            return player.createConnectionRequest(bestServer.getRegisteredServer().orElseThrow()).connect()
+            return player.createConnectionRequest(optBestServer.get()).connect()
                     .thenAccept(result -> {
                         if (result.isSuccessful()) {
                             DEBUG_LOGGER.info(

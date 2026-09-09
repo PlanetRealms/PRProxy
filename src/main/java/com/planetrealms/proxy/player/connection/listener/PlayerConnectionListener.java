@@ -1,5 +1,6 @@
 package com.planetrealms.proxy.player.connection.listener;
 
+import com.planetrealms.commons.utils.ColorUtils;
 import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.connection.*;
 import com.planetrealms.proxy.player.connection.queue.ServerQueueManager;
@@ -10,11 +11,11 @@ import com.velocitypowered.api.event.Continuation;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.LoginEvent;
+import com.velocitypowered.api.event.player.KickedFromServerEvent;
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent.ServerResult;
 import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.scheduler.Scheduler;
 import com.planetrealms.protocol.DebugSourceImpl;
@@ -25,7 +26,10 @@ import com.planetrealms.proxy.ProtocolEventBusType;
 import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -38,7 +42,6 @@ public class PlayerConnectionListener {
     private final PRProxyPlayerManager proxyPlayerManager = INSTANCE.getProxyPlayerManager();
     private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();
     private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
-    private final ProxyServer proxyServer = INSTANCE.getServer();
     private final PlayerConnectionRouter playerConnectionRouter = INSTANCE.getPlayerConnectionRouter();
     private final ServerQueueManager serverQueueManager = INSTANCE.getServerQueueManager();
 
@@ -67,6 +70,108 @@ public class PlayerConnectionListener {
                     }
                 })
                 .schedule();
+    }
+
+    @Subscribe
+    public void onPlayerKickFallback(KickedFromServerEvent event, Continuation continuation) {
+        DEBUG_LOGGER.info(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Handling kicked from server event for " + event.getPlayer().getUsername()
+        );
+        final Player player = event.getPlayer();
+        final UUID playerId = player.getUniqueId();
+        final String playerName = player.getUsername();
+
+        final Optional<Component> optReason = event.getServerKickReason();
+        if (optReason.isEmpty()) return;
+
+        final Component originalReason = optReason.get();
+        final String reason = ColorUtils.stripColor(optReason.get()).toLowerCase();
+
+        // Check if the reason doesn't contain any of the keywords that indicate a server issue and not a player being actually kicked for a valid reason
+        // FIXME make sure these are not used in the pre-set ban messages
+        if (!(reason.contains("closed") || reason.contains("full") || reason.contains("maintenance") || reason.contains("shutdown") || reason.contains("restart") || reason.contains("shutting") || reason.contains("reboot"))) {
+            DEBUG_LOGGER.info(
+                    DebugSourceImpl.PLAYER_CONNECTION,
+                    "Player " + playerName + " was most likely kicked from server for a valid reason. Not redirecting them to the queue."
+            );
+            continuation.resume();
+            return;
+        }
+
+        DEBUG_LOGGER.info(
+                DebugSourceImpl.PLAYER_CONNECTION,
+                "Player " + playerName + " was kicked from server for a server issue. Attempting to send them to the queue."
+        );
+
+        final PRProxyPlayer proxyPlayer = this.proxyPlayerManager.getFromCache(playerId);
+        if (proxyPlayer == null) {
+            DEBUG_LOGGER.error(
+                    DebugSourceImpl.PLAYER_DATA,
+                    "Unable to find player data for "
+                            + playerName
+                            + " while trying to redirect them after a kick"
+            );
+            event.setResult(KickedFromServerEvent.DisconnectPlayer.create(Component.text(
+                    "An error occurred while trying to redirect you. Please try again later.",
+                    NamedTextColor.RED
+            )));
+            continuation.resume();
+            return;
+        }
+
+        // get the server the player was kicked from and check if it's a game server
+        final RegisteredServer server = event.getServer();
+        final GameServer gameServer = gameServerManager.get(server.getServerInfo().getName());
+        // if we are able to find the game server, we can try to redirect the player to another server of the same type
+        if (gameServer != null) {
+            final GameServerType serverType = gameServer.getServerType();
+            proxyPlayer.setLastServerType(serverType);
+
+            // try to find a new server of the same type for the player
+            final GameServer newGameServer = this.playerConnectionRouter.chooseServer(proxyPlayer, serverType, gameServer.getServerId());
+            if (newGameServer != null) {
+                final Optional<RegisteredServer> optNewServer = newGameServer.getRegisteredServer();
+                // set the result to redirect the player to the new server with the original kick reason
+                if (optNewServer.isPresent()) {
+                    final RegisteredServer newServer = optNewServer.get();
+
+                    DEBUG_LOGGER.info(
+                            DebugSourceImpl.PLAYER_CONNECTION,
+                            "Redirecting player " + playerName + " to server " + newServer.getServerInfo().getName()
+                    );
+                    event.setResult(KickedFromServerEvent.RedirectPlayer.create(newServer, originalReason));
+                    continuation.resume();
+                    return;
+                }
+            }
+        }
+
+        /*
+         If we are unable to find a new server of the same type, we will try to send the player to the queue server
+         and set their last server type to the type of the server they were kicked from, or to LOBBY if we can't determine it
+        */
+        final GameServerType serverType = proxyPlayer.getLastServerType() != null ? proxyPlayer.getLastServerType() : GameServerType.LOBBY;
+        this.serverQueueManager.queue(proxyPlayer, serverType)
+                .ifPresentOrElse(queueServer -> {
+                            DEBUG_LOGGER.info(
+                                    DebugSourceImpl.PLAYER_CONNECTION,
+                                    "Sending player " + playerName + " to queue server " + queueServer.getServerInfo().getName() + " after a kick from server " + server.getServerInfo().getName()
+                            );
+                            event.setResult(KickedFromServerEvent.RedirectPlayer.create(queueServer, originalReason));
+                        }, () -> {
+                            DEBUG_LOGGER.error(
+                                    DebugSourceImpl.PLAYER_CONNECTION,
+                                    "Queue server " + PRConfig.QUEUE_SERVER.get() + " is not registered. Cannot send player " + playerName + " to queue after a kick from server " + server.getServerInfo().getName()
+                            );
+                            event.setResult(KickedFromServerEvent.DisconnectPlayer.create(Component.text(
+                                    "An error occurred while trying to redirect you. Please try again later.",
+                                    NamedTextColor.RED
+                            )));
+                        }
+                );
+
+        continuation.resume();
     }
 
     @Subscribe
@@ -207,24 +312,12 @@ public class PlayerConnectionListener {
                             + " of type " + targetType + ". Player should enter the queue."
             );
 
-            this.proxyServer.getServer(PRConfig.QUEUE_SERVER.get())
-                    .ifPresentOrElse(queueServer -> {
-                                DEBUG_LOGGER.info(
-                                        DebugSourceImpl.PLAYER_CONNECTION,
-                                        "Sending player " + playerName + " to queue server " + queueServer.getServerInfo().getName()
-                                );
-
-                                serverQueueManager.queue(player, targetType);
-                                event.setResult(ServerResult.allowed(queueServer));
-                            }, () -> {
-                                DEBUG_LOGGER.error(
-                                        DebugSourceImpl.PLAYER_CONNECTION,
-                                        "Queue server " + PRConfig.QUEUE_SERVER.get() + " is not registered. Cannot send player " + playerName + " to queue."
-                                );
-                                event.setResult(ServerResult.denied());
-                            }
+            this.serverQueueManager.queue(player, targetType)
+                    .ifPresentOrElse(
+                            queueServer -> event.setResult(ServerResult.allowed(queueServer)),
+                            () -> event.setResult(ServerResult.denied())
                     );
-            
+
             continuation.resume();
             return;
         }

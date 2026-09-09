@@ -5,6 +5,7 @@ import com.planetrealms.protocol.event.ProtocolRPCEventSubscriber;
 import com.planetrealms.protocol.event.server.UpstreamServerStartupEvent;
 import com.planetrealms.protocol.annotation.PRRemoteListener;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
+import com.planetrealms.proxy.server.downstream.GameServerStatus;
 import com.planetrealms.proxy.server.downstream.ProtocolServerFactory;
 import org.jetbrains.annotations.NotNull;
 
@@ -18,9 +19,9 @@ public class UpstreamServerStartupListener implements ProtocolRPCEventSubscriber
 
     @Override
     public @NotNull CompletableFuture<RPCResponse<?>> onEventInternal(@NotNull UpstreamServerStartupEvent event) {
-        final var backendServer = ProtocolServerFactory.fromProtocol(event.getServerData());
+        final var backendServer = ProtocolServerFactory.fromProtocol(event.getServerData(), GameServerStatus.AVAILABLE);
         gameServerManager.add(backendServer);
-        
+
         return CompletableFuture.completedFuture(RPCResponse.forEvent(event, true));
     }
 }

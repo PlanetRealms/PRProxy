@@ -1,15 +1,13 @@
 package com.planetrealms.proxy.connection;
 
+import com.planetrealms.proxy.server.downstream.*;
 import com.planetrealms.proxy.server.downstream.balancing.BalancedServerFinder;
 import com.planetrealms.proxy.player.PRProxyPlayer;
-import com.planetrealms.proxy.server.downstream.GameServer;
-import com.planetrealms.proxy.server.downstream.GameServerIndexes;
-import com.planetrealms.proxy.server.downstream.GameServerManager;
-import com.planetrealms.proxy.server.downstream.GameServerType;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -24,24 +22,31 @@ public class PlayerConnectionRouter {
             @NotNull GameServerType targetType
     ) {
         final BalancedServerFinder<S> finder = (BalancedServerFinder<S>) targetType.getSorter();
-        final Set<S> servers = (Set<S>) this.getFilteredServers(targetType);
+        final List<S> servers = (List<S>) this.getFilteredServers(targetType);
 
         return finder.findInitialServer(player, servers);
     }
 
     public <S extends GameServer> @Nullable S chooseServer(
             @NotNull PRProxyPlayer player,
-            @NotNull GameServerType serverType
+            @NotNull GameServerType serverType,
+            @NotNull String @NotNull ... excludedServerIds
     ) {
         final BalancedServerFinder<S> finder = (BalancedServerFinder<S>) serverType.getSorter();
-        final Set<S> servers = (Set<S>) this.getFilteredServers(serverType);
+        final List<S> servers = (List<S>) this.getFilteredServers(serverType, excludedServerIds);
 
         return finder.findServer(player, servers);
     }
 
-    private @NotNull Set<GameServer> getFilteredServers(
-            @NotNull GameServerType serverType
+    private @NotNull List<GameServer> getFilteredServers(
+            @NotNull GameServerType serverType,
+            @NotNull String @NotNull ... excludedServerIds
     ) {
-        return gameServerManager.findBy(GameServerIndexes.SERVER_TYPE_INDEX, serverType);
+        final Set<String> excludeServers = Set.of(excludedServerIds);
+        return gameServerManager.findBy(GameServerIndexes.SERVER_TYPE_INDEX, serverType)
+                .stream()
+                .filter(server -> !excludeServers.contains(server.getServerId()))
+                .filter(server -> server.getServerStatus() == GameServerStatus.AVAILABLE)
+                .toList();
     }
 }
