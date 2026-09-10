@@ -128,11 +128,11 @@ public class PRProxy implements PRProtocolPlatform {
         // request info from running servers
         this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
 
+        // FIXME get this from the panel .env somehow
         this.proxyTestInfrastructure = new ProxyTestInfrastructure(this);
         try {
             this.proxyTestInfrastructure.initialize();
         } catch (Exception e) {
-            // FIXME do this nicely!! MAYBE CONFIG TEST OPTION? PROBS NOT, WOULD SUCK ON BUILD
             throw new RuntimeException(e);
         }
     }
