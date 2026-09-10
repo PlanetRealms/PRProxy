@@ -1,6 +1,6 @@
 package com.planetrealms.proxy.player.connection.queue;
 
-import com.planetrealms.proxy.connection.PlayerConnectionRouter;
+import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.velocitypowered.api.proxy.Player;
 import com.planetrealms.protocol.DebugSourceImpl;

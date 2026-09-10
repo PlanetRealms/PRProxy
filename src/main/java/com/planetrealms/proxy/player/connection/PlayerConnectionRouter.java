@@ -1,4 +1,4 @@
-package com.planetrealms.proxy.connection;
+package com.planetrealms.proxy.player.connection;
 
 import com.planetrealms.proxy.server.downstream.*;
 import com.planetrealms.proxy.server.downstream.balancing.BalancedServerFinder;

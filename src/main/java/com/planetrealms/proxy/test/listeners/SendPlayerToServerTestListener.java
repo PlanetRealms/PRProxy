@@ -5,7 +5,7 @@ import com.planetrealms.event.impl.rabbitmq.rpc.RPCResponse;
 import com.planetrealms.protocol.DebugSourceImpl;
 import com.planetrealms.protocol.server.ProtocolServerData;
 import com.planetrealms.proxy.PRProxy;
-import com.planetrealms.proxy.connection.PlayerConnectionRouter;
+import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerType;

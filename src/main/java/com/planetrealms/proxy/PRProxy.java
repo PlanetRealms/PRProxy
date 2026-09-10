@@ -2,7 +2,7 @@ package com.planetrealms.proxy;
 
 import com.google.gson.Gson;
 import com.google.inject.Inject;
-import com.planetrealms.proxy.connection.*;
+import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.player.connection.queue.ServerQueueManager;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.planetrealms.proxy.test.ProxyTestInfrastructure;

@@ -1,7 +1,7 @@
 package com.planetrealms.proxy.player.connection.listener.upstream;
 
 import com.planetrealms.commons.utils.ColorUtils;
-import com.planetrealms.proxy.connection.PlayerConnectionRouter;
+import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerType;
 import com.velocitypowered.api.proxy.Player;
