@@ -62,9 +62,9 @@ public class QueuePosNotifyTask {
     ) {
         final int safePosition = Math.max(position, 1);
 
-        final Component mainTitle = ColorUtils.color("<b><gradient:#CFF4FF:#86DBFF:#42C2FF>PlanetRealms</gradient></b>");
+        final Component mainTitle = ColorUtils.color("<white>ɪɴ ǫᴜᴇᴜᴇ");
         final Component subtitle = MiniMessage.miniMessage().deserialize(
-                "<gray>Position: <#E7BE67><bold>#<position></bold></#E7BE67>",
+                "<dark_gray>Position: <#E7BE67><bold>#<position></bold></#E7BE67>",
                 Placeholder.parsed("position", String.valueOf(safePosition))
         );
 
