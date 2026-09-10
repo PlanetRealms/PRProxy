@@ -63,7 +63,7 @@ public class PlayerConnectionListener {
                             prPlayer = new PRProxyPlayer(playerId);
                             this.proxyPlayerManager.add(playerId, prPlayer);
                         }
-                        
+
                         prPlayer.setPlayerName(player.getUsername());
 
                         continuation.resume();
@@ -91,11 +91,11 @@ public class PlayerConnectionListener {
         final String reason = ColorUtils.stripColor(optReason.get()).toLowerCase();
 
         // Check if the reason doesn't contain any of the keywords that indicate a server issue and not a player being actually kicked for a valid reason
-        // FIXME make sure these are not used in the pre-set ban messages
         if (!(reason.contains("closed") || reason.contains("full") || reason.contains("maintenance") || reason.contains("shutdown") || reason.contains("restart") || reason.contains("shutting") || reason.contains("reboot"))) {
             DEBUG_LOGGER.info(
                     DebugSourceImpl.PLAYER_CONNECTION,
-                    "Player " + playerName + " was most likely kicked from server for a valid reason. Not redirecting them to the queue."
+                    "Player " + playerName + " was most likely kicked from server for a valid reason. Not redirecting them to the queue. "
+                            + "Kick reason: " + reason
             );
             continuation.resume();
             return;
