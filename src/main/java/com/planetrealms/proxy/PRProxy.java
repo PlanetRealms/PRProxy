@@ -137,8 +137,6 @@ public class PRProxy implements PRProtocolPlatform {
         }
     }
     
-    // FIXME block cmds when on queue server unless he has perms
-
     private void initializeManagers() {
         this.gameServerManager = new GameServerManager();
         this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore, this.gameServerManager);
