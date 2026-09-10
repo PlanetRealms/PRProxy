@@ -7,8 +7,6 @@ rabbitmq:
   username: guest
   password: guest
   events-exchange:
-    # FIXME NO 2FA FOR NOW. FIND EVERYWHERE AND REMOVE ONCE AUTH IS SETUP
-    #TWO_FACTOR_AUTH: planetrealms.2fa.events
     SKYBLOCK: planetrealms.proxy.events
 
 balancing:

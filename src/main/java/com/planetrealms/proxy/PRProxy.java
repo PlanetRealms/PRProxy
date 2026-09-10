@@ -47,7 +47,6 @@ import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
 import com.planetrealms.proxy.server.downstream.GameServerPingManager;
 import com.planetrealms.proxy.trade.ProxyTradeManager;
-import com.planetrealms.proxy.two_factor_auth.TwoFactorAuthManager;
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
 import org.bson.codecs.configuration.CodecRegistry;
@@ -73,7 +72,6 @@ public class PRProxy implements PRProtocolPlatform {
     private final Logger logger;
     private final EventRegistry<ProtocolEvent> localEventRegistry = new SimpleEventRegistry<>(ProtocolEvent.class);
     private final Map<ProtocolEventBusType, ProtocolEventBus> eventBusMap = new EnumMap<>(ProtocolEventBusType.class);
-    private TwoFactorAuthManager twoFactorAuthManager;
     private ProxyPlanetManager proxyPlanetManager;
     private GameServerManager gameServerManager;
     private GameServerPingManager gameServerPingManager;
@@ -145,8 +143,6 @@ public class PRProxy implements PRProtocolPlatform {
         this.gameServerManager = new GameServerManager();
         this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore, this.gameServerManager);
         this.playerConnectionRouter = new PlayerConnectionRouter(this.gameServerManager);
-        // FIXME REMOVE!
-        this.twoFactorAuthManager = new TwoFactorAuthManager();
         this.proxyPlanetManager = new ProxyPlanetManager();
         this.gameServerPingManager = new GameServerPingManager(this.gameServerManager);
         // FIXME WRITE PROPER BOT TESTS FOR THIS AND ALSO FALLBACK AND EVERYTHING POSSIBLE REALLY
