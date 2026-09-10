@@ -1,5 +1,6 @@
 package com.planetrealms.proxy.player.connection.queue;
 
+import com.planetrealms.commons.utils.ColorUtils;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.scheduler.Scheduler;
 import lombok.RequiredArgsConstructor;
@@ -52,8 +53,8 @@ public class QueuePosNotifyTask {
     /**
      * Updates the player's title and subtitle display with their current queue status.
      *
-     * @param player       The player to notify.
-     * @param position     The player's position in the queue.
+     * @param player   The player to notify.
+     * @param position The player's position in the queue.
      */
     private void informPlayer(
             @NotNull Player player,
@@ -61,8 +62,7 @@ public class QueuePosNotifyTask {
     ) {
         final int safePosition = Math.max(position, 1);
 
-        final Component mainTitle = Component.text("\uEFF3"); // FIXME we should get the logo some better way than this
-
+        final Component mainTitle = ColorUtils.color("<b><gradient:#CFF4FF:#86DBFF:#42C2FF>PlanetRealms</gradient></b>");
         final Component subtitle = MiniMessage.miniMessage().deserialize(
                 "<gray>Position: <#E7BE67><bold>#<position></bold></#E7BE67>",
                 Placeholder.parsed("position", String.valueOf(safePosition))
