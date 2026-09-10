@@ -2,7 +2,7 @@ package com.planetrealms.proxy.test.listeners;
 
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCEventSubscriber;
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCResponse;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.protocol.server.ProtocolServerData;
 import com.planetrealms.proxy.PRProxy;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;

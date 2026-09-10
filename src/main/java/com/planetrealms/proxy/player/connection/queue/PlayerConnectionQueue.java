@@ -1,6 +1,6 @@
 package com.planetrealms.proxy.player.connection.queue;
 
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.proxy.server.downstream.GameServerType;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -13,7 +13,7 @@ import java.util.*;
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 
 @RequiredArgsConstructor
-public class ServerQueue {
+public class PlayerConnectionQueue {
     private static final Comparator<QueuedPlayer> ORDER = Comparator
             .comparingInt(QueuedPlayer::priority)
             .reversed()
@@ -44,11 +44,9 @@ public class ServerQueue {
         queue.add(player);
         lookup.put(player.playerId(), player);
 
-        DEBUG_LOGGER.info(DebugSourceImpl.QUEUE,
-                "Queued player " + player.playerId()
-                        + " for " + serverType.name()
-                        + " with priority " + player.priority()
-                        + ", position " + position(player.playerId())
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
+                "Added player " + player.playerId() + " to queue for " + serverType + ". Current queue size: " + queue.size()
         );
     }
 

@@ -1,11 +1,10 @@
 package com.planetrealms.proxy.server.downstream.balancing.impl.social;
 
 import com.planetrealms.proxy.server.downstream.GameServerIndexes;
-import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.planetrealms.proxy.server.downstream.balancing.affinity.SocialAffinityProvider;
 import com.planetrealms.proxy.server.downstream.SocialGameServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.proxy.PRConfig.SocialBalance;
 import com.planetrealms.proxy.server.downstream.balancing.BalancedServerFinder;
 import com.planetrealms.proxy.player.PRProxyPlayer;
@@ -33,8 +32,8 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
             @NotNull PRProxyPlayer player,
             @NotNull Collection<@NotNull SocialGameServer> servers
     ) {
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.SOCIAL_BALANCING,
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.BALANCED_SERVER_FINDER,
                 "Finding social server for player " + player.getPlayerId()
         );
         List<ServerScore> candidates = servers.stream()
@@ -43,8 +42,8 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
                 .flatMap(Optional::stream)
                 .toList();
 
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.SOCIAL_BALANCING,
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.BALANCED_SERVER_FINDER,
                 "Found " + candidates.size() + " active candidate social servers for player " + player.getPlayerId()
         );
 
@@ -56,8 +55,8 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
                     .min(Comparator.comparingInt(ServerScore::players));
 
             if (reserve.isEmpty()) {
-                DEBUG_LOGGER.info(
-                        DebugSourceImpl.SOCIAL_BALANCING,
+                DEBUG_LOGGER.warn(
+                        DebugSourceImpl.BALANCED_SERVER_FINDER,
                         "No active or reserve social servers available for player " + player.getPlayerId()
                 );
                 return null;
@@ -68,7 +67,7 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
             candidates = List.of(promoted);
 
             DEBUG_LOGGER.info(
-                    DebugSourceImpl.SOCIAL_BALANCING,
+                    DebugSourceImpl.BALANCED_SERVER_FINDER,
                     "Started seeding social server " + promoted.socialServer.getServerId() + " from reserve for player "
                             + player.getPlayerId()
             );
@@ -79,8 +78,8 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
                 .max(Comparator.comparingDouble(ServerScore::score))
                 .orElse(null);
 
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.SOCIAL_BALANCING,
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.BALANCED_SERVER_FINDER,
                 "Selected social server " + selected.socialServer.getServerId()
                         + " for player " + player.getPlayerId()
                         + ", score=" + selected.score()
@@ -97,8 +96,8 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
             @NotNull PRProxyPlayer player,
             @NotNull Collection<@NotNull SocialGameServer> servers
     ) {
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.SOCIAL_BALANCING,
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.BALANCED_SERVER_FINDER,
                 "Finding initial social server for player " + player.getPlayerId()
         );
 
@@ -112,16 +111,16 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
         }
 
         if (availableServers.isEmpty()) {
-            DEBUG_LOGGER.info(
-                    DebugSourceImpl.SOCIAL_BALANCING,
+            DEBUG_LOGGER.warn(
+                    DebugSourceImpl.BALANCED_SERVER_FINDER,
                     "All " + servers.size() + " social servers are at or above soft-cap for player "
                             + player.getPlayerId()
             );
             return null;
         }
 
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.SOCIAL_BALANCING,
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.BALANCED_SERVER_FINDER,
                 "Found available social servers for player " + player.getPlayerId() + ": " + availableServers.size()
         );
         return this.findServer(player, availableServers);
@@ -137,8 +136,8 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
             @NotNull PRProxyPlayer player,
             @NotNull SocialGameServer socialServer
     ) {
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.SOCIAL_BALANCING,
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.BALANCED_SERVER_FINDER,
                 "Creating score for player " + player.getPlayerId() + " on server " + socialServer.getServerId()
         );
         final Optional<RegisteredServer> registered = socialServer.getRegisteredServer();
@@ -170,13 +169,18 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
 
         final double score = socialScore - loadPenalty;
 
-        return Optional.of(new ServerScore(
+        final var serverScore = new ServerScore(
                 socialServer,
                 players,
                 friends,
                 planetMembers,
                 score
-        ));
+        );
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.BALANCED_SERVER_FINDER,
+                "Score for player " + player.getPlayerId() + " on server " + socialScore
+        );
+        return Optional.of(serverScore);
     }
 
     private record ServerScore(

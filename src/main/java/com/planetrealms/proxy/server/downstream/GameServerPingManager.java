@@ -3,7 +3,7 @@ package com.planetrealms.proxy.server.downstream;
 import com.planetrealms.protocol.event.server.UpstreamServerPingResponseEvent;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import com.planetrealms.commons.data.DataMapManager;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.protocol.event.server.DownstreamServerPingEvent;
 import com.planetrealms.proxy.PRConfig.KeepAlive;
 import com.planetrealms.proxy.ProtocolEventBusType;
@@ -57,7 +57,7 @@ public class GameServerPingManager extends DataMapManager<String, CompletableFut
 
         if (round.isEmpty()) {
             DEBUG_LOGGER.info(
-                    DebugSourceImpl.BACKEND_PING,
+                    DebugSourceImpl.SERVER_CONNECTION,
                     "Skipping backend ping: no registered servers"
             );
             return;
@@ -65,21 +65,21 @@ public class GameServerPingManager extends DataMapManager<String, CompletableFut
 
         this.set(round);
         DEBUG_LOGGER.debug(
-                DebugSourceImpl.BACKEND_PING,
+                DebugSourceImpl.SERVER_CONNECTION,
                 "Pinging backend servers: " + round.keySet()
         );
 
         round.forEach((serverId, future) -> future.thenAccept(result -> {
             if (result) {
                 gameServerManager.updateByKey(serverId, GameServerIndexes.SERVER_STATUS_INDEX, GameServerStatus.AVAILABLE);
-                DEBUG_LOGGER.info(
-                        DebugSourceImpl.BACKEND_PING,
+                DEBUG_LOGGER.debug(
+                        DebugSourceImpl.SERVER_CONNECTION,
                         "Backend " + serverId + " answered in time; keeping metadata and marking it available"
                 );
             } else {
                 gameServerManager.updateByKey(serverId, GameServerIndexes.SERVER_STATUS_INDEX, GameServerStatus.UNAVAILABLE);
                 DEBUG_LOGGER.warn(
-                        DebugSourceImpl.BACKEND_PING,
+                        DebugSourceImpl.SERVER_CONNECTION,
                         "Backend " + serverId
                                 + " did not answer in time; keeping metadata but marking it unavailable"
                 );
@@ -98,7 +98,7 @@ public class GameServerPingManager extends DataMapManager<String, CompletableFut
                 .buildTask(INSTANCE, () -> round.forEach((serverId, future) -> {
                     if (!future.isDone()) {
                         DEBUG_LOGGER.warn(
-                                DebugSourceImpl.BACKEND_PING,
+                                DebugSourceImpl.SERVER_CONNECTION,
                                 "Backend " + serverId
                                         + " did not answer in time; keeping metadata but marking it unavailable"
                         );
@@ -121,12 +121,16 @@ public class GameServerPingManager extends DataMapManager<String, CompletableFut
     public void onResponse(@NotNull String serverId) {
         final CompletableFuture<Boolean> future = this.getAndRemove(serverId);
         if (future == null) {
-            DEBUG_LOGGER.info(DebugSourceImpl.BACKEND_PING,
-                    "Ignoring late ping response from " + serverId);
+            DEBUG_LOGGER.warn(
+                    DebugSourceImpl.SERVER_CONNECTION,
+                    "Ignoring late ping response from " + serverId
+            );
             return;
         }
-        DEBUG_LOGGER.info(DebugSourceImpl.BACKEND_PING,
-                "Received ping response from " + serverId);
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.SERVER_CONNECTION,
+                "Received ping response from " + serverId
+        );
         future.complete(true);
     }
 }

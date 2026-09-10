@@ -1,7 +1,7 @@
 package com.planetrealms.proxy.player.connection.queue;
 
 import com.planetrealms.commons.data.DataMapManager;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.player.connection.queue.priority.PermissionQueuePriorityResolver;
 import com.planetrealms.proxy.player.connection.queue.priority.QueuePriorityResolver;
@@ -22,16 +22,16 @@ import java.util.stream.Stream;
 
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 
-public class ServerQueueManager extends DataMapManager<GameServerType, ServerQueue> {
+public class PlayerConnectionQueueManager extends DataMapManager<GameServerType, PlayerConnectionQueue> {
     private final QueuePriorityResolver priorityResolver = new PermissionQueuePriorityResolver();
     private final @NotNull ProxyServer server;
 
-    public ServerQueueManager(@NotNull ProxyServer proxyServer) {
+    public PlayerConnectionQueueManager(@NotNull ProxyServer proxyServer) {
         super(Stream.of(GameServerType.LOBBY, GameServerType.NETHER, GameServerType.PLANETS)
                 .collect(
                         Collectors.toMap(
                                 Function.identity(),
-                                ServerQueue::new
+                                PlayerConnectionQueue::new
                         )
                 )
         );
@@ -39,7 +39,7 @@ public class ServerQueueManager extends DataMapManager<GameServerType, ServerQue
     }
 
     public void startAll() {
-        this.getValues().forEach(ServerQueue::start);
+        this.getValues().forEach(PlayerConnectionQueue::start);
     }
 
     /**
@@ -60,7 +60,7 @@ public class ServerQueueManager extends DataMapManager<GameServerType, ServerQue
         if (optServer.isPresent()) {
             final RegisteredServer queueServer = optServer.get();
             DEBUG_LOGGER.info(
-                    DebugSourceImpl.PLAYER_CONNECTION,
+                    DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
                     "Sending player " + player.getPlayerName() + " to queue server " + queueServer.getServerInfo().getName()
             );
 
@@ -77,14 +77,14 @@ public class ServerQueueManager extends DataMapManager<GameServerType, ServerQue
         }
 
         DEBUG_LOGGER.error(
-                DebugSourceImpl.PLAYER_CONNECTION,
+                DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
                 "Queue server " + PRConfig.QUEUE_SERVER.get() + " is not registered. Cannot send player " + player.getPlayerName() + " to queue."
         );
         return optServer;
     }
 
     @Override
-    public @NotNull ServerQueue get(@NonNull GameServerType key) {
+    public @NotNull PlayerConnectionQueue get(@NonNull GameServerType key) {
         return super.getOrThrow(key, () -> new IllegalArgumentException("No queue for server type: " + key));
     }
 
@@ -123,7 +123,7 @@ public class ServerQueueManager extends DataMapManager<GameServerType, ServerQue
     public @Nullable GameServerType getQueuedServerType(@NotNull UUID playerId) {
         return this.getValues().stream()
                 .filter(queue -> queue.position(playerId) >= 0)
-                .map(ServerQueue::getServerType)
+                .map(PlayerConnectionQueue::getServerType)
                 .findFirst()
                 .orElse(null);
     }

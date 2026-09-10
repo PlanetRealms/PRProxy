@@ -8,7 +8,7 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCResponse;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.protocol.annotation.PRRemoteListener;
 import com.planetrealms.protocol.event.ProtocolRPCEventSubscriber;
 import com.planetrealms.protocol.event.player.connection.UpstreamPlayerRedirectRequestEvent;
@@ -69,7 +69,7 @@ public class UpstreamPlayerRedirectRequestListener implements ProtocolRPCEventSu
             return player.createConnectionRequest(optBestServer.get()).connect()
                     .thenAccept(result -> {
                         if (result.isSuccessful()) {
-                            DEBUG_LOGGER.info(
+                            DEBUG_LOGGER.debug(
                                     DebugSourceImpl.PLAYER_CONNECTION,
                                     "Redirected player " + playerId + " to server " + serverId
                             );

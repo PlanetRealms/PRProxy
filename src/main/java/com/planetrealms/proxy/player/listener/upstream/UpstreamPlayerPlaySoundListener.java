@@ -1,7 +1,7 @@
 package com.planetrealms.proxy.player.listener.upstream;
 
 import com.velocitypowered.api.proxy.ProxyServer;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.protocol.event.ProtocolEventSubscriber;
 import com.planetrealms.protocol.event.player.UpstreamPlayerPlaySoundEvent;
 import com.planetrealms.proxy.PRProxy;
@@ -19,7 +19,7 @@ public class UpstreamPlayerPlaySoundListener implements ProtocolEventSubscriber<
                         .ifPresentOrElse(
                                 player -> event.getSound().play(player),
                                 () -> PRProxy.DEBUG_LOGGER.error(
-                                        DebugSourceImpl.PROTOCOL_COMMUNICATION,
+                                        DebugSourceImpl.PROTOCOL_EVENTS,
                                         "Could not play sound for proxy player " + playerId + " - player not found!"
                                 )
                         )

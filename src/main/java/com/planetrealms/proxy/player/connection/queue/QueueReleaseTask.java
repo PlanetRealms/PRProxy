@@ -3,7 +3,7 @@ package com.planetrealms.proxy.player.connection.queue;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.velocitypowered.api.proxy.Player;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.velocitypowered.api.scheduler.Scheduler;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +19,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 public class QueueReleaseTask {
     public static final Duration RELEASE_INTERVAL = Duration.ofSeconds(3);
 
-    private final ServerQueue queue;
+    private final PlayerConnectionQueue queue;
     private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
     private final PlayerConnectionRouter playerConnectionRouter = INSTANCE.getPlayerConnectionRouter();
     private final AtomicBoolean scheduled = new AtomicBoolean();
@@ -37,8 +37,8 @@ public class QueueReleaseTask {
         if (!scheduled.compareAndSet(false, true))
             return;
 
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.QUEUE,
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
                 "Queue release requested: " + reason
         );
 
@@ -56,8 +56,8 @@ public class QueueReleaseTask {
         final QueuedPlayer next = queue.next();
 
         if (next == null) {
-            DEBUG_LOGGER.info(
-                    DebugSourceImpl.QUEUE,
+            DEBUG_LOGGER.debug(
+                    DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
                     "Queue is empty; no player to release"
             );
             return;
@@ -68,8 +68,8 @@ public class QueueReleaseTask {
                 .orElse(null);
 
         if (online == null) {
-            DEBUG_LOGGER.info(
-                    DebugSourceImpl.QUEUE,
+            DEBUG_LOGGER.debug(
+                    DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
                     "Removing offline queued player "
                             + next.playerId()
             );
@@ -84,8 +84,8 @@ public class QueueReleaseTask {
         final PRProxyPlayer proxyPlayer = INSTANCE.getProxyPlayerManager().getFromCache(next.playerId());
 
         if (proxyPlayer == null) {
-            DEBUG_LOGGER.info(
-                    DebugSourceImpl.QUEUE,
+            DEBUG_LOGGER.warn(
+                    DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
                     "Removing queued player without proxy data "
                             + next.playerId()
             );
@@ -103,8 +103,8 @@ public class QueueReleaseTask {
         );
 
         if (targetServer == null) {
-            DEBUG_LOGGER.debug(
-                    DebugSourceImpl.QUEUE,
+            DEBUG_LOGGER.info(
+                    DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
                     "No social server below soft-cap for queued player "
                             + next.playerId()
                             + ", target type="
@@ -115,8 +115,8 @@ public class QueueReleaseTask {
             return;
         }
 
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.QUEUE,
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
                 "Releasing queued player "
                         + next.playerId()
                         + " to "
@@ -136,14 +136,14 @@ public class QueueReleaseTask {
                     if (success) {
                         queue.remove(next.playerId());
 
-                        DEBUG_LOGGER.info(
-                                DebugSourceImpl.QUEUE,
+                        DEBUG_LOGGER.debug(
+                                DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
                                 "Successfully released queued player "
                                         + next.playerId()
                         );
                     } else {
                         DEBUG_LOGGER.warn(
-                                DebugSourceImpl.QUEUE,
+                                DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
                                 "Failed to release queued player due to connection failure "
                                         + next.playerId()
                         );
@@ -151,7 +151,7 @@ public class QueueReleaseTask {
                 })
                 .exceptionally(error -> {
                     DEBUG_LOGGER.error(
-                            DebugSourceImpl.QUEUE,
+                            DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
                             "Failed to release queued player "
                                     + next.playerId(),
                             error

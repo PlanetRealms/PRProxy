@@ -4,7 +4,7 @@ import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.proxy.PRConfig.PlanetBalance;
 import com.planetrealms.proxy.server.downstream.balancing.BalancedServerFinder;
 import com.planetrealms.proxy.player.PRProxyPlayer;
@@ -40,13 +40,17 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder<GameServ
             if (serverId != null) {
                 final GameServer affinityServer = gameServerManager.get(serverId);
                 if (affinityServer != null) {
-                    DEBUG_LOGGER.info(DebugSourceImpl.PLANET_BALANCING,
+                    DEBUG_LOGGER.debug(
+                            DebugSourceImpl.BALANCED_SERVER_FINDER,
                             "Using planet affinity for player " + player.getPlayerId()
-                                    + ": planet=" + planetId + ", server=" + serverId);
+                                    + ": planet=" + planetId + ", server=" + serverId
+                    );
                     return affinityServer;
                 }
-                DEBUG_LOGGER.info(DebugSourceImpl.PLANET_BALANCING,
-                        "Planet affinity points to unregistered server " + serverId);
+                DEBUG_LOGGER.debug(
+                        DebugSourceImpl.BALANCED_SERVER_FINDER,
+                        "Planet affinity points to unregistered server " + serverId
+                );
             }
         }
 
@@ -57,15 +61,15 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder<GameServ
                 .orElse(null);
 
         if (selected == null) {
-            DEBUG_LOGGER.info(
-                    DebugSourceImpl.PLANET_BALANCING,
+            DEBUG_LOGGER.warn(
+                    DebugSourceImpl.BALANCED_SERVER_FINDER,
                     "No usable planet server found for player " + player.getPlayerId()
             );
             return null;
         }
 
-        DEBUG_LOGGER.info(
-                DebugSourceImpl.PLANET_BALANCING,
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.BALANCED_SERVER_FINDER,
                 "Selected planet server " + selected.server().getServerId()
                         + " for player " + player.getPlayerId()
                         + ", score=" + selected.score()

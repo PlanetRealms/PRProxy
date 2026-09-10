@@ -3,7 +3,7 @@ package com.planetrealms.proxy;
 import com.google.gson.Gson;
 import com.google.inject.Inject;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
-import com.planetrealms.proxy.player.connection.queue.ServerQueueManager;
+import com.planetrealms.proxy.player.connection.queue.PlayerConnectionQueueManager;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.planetrealms.proxy.test.ProxyTestInfrastructure;
 import com.rabbitmq.client.Channel;
@@ -30,7 +30,7 @@ import com.planetrealms.event.impl.rabbitmq.RabbitManager;
 import com.planetrealms.event.registry.EventRegistry;
 import com.planetrealms.event.registry.SimpleEventRegistry;
 import com.planetrealms.morphia.Datastore;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.protocol.PRProtocol;
 import com.planetrealms.protocol.PRProtocolPlatform;
 import com.planetrealms.protocol.annotation.reflection.PRAnnotationsReflection;
@@ -75,7 +75,7 @@ public class PRProxy implements PRProtocolPlatform {
     private ProxyPlanetManager proxyPlanetManager;
     private GameServerManager gameServerManager;
     private GameServerPingManager gameServerPingManager;
-    private ServerQueueManager serverQueueManager;
+    private PlayerConnectionQueueManager playerConnectionQueueManager;
     private PlayerConnectionRouter playerConnectionRouter;
     // private final Logger logger;
     private final GsonFactory gsonFactory = new GsonFactory();
@@ -139,12 +139,12 @@ public class PRProxy implements PRProtocolPlatform {
     
     private void initializeManagers() {
         this.gameServerManager = new GameServerManager();
-        this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore, this.gameServerManager);
+        this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore);
         this.playerConnectionRouter = new PlayerConnectionRouter(this.gameServerManager);
         this.proxyPlanetManager = new ProxyPlanetManager();
         this.gameServerPingManager = new GameServerPingManager(this.gameServerManager);
         // FIXME WRITE PROPER BOT TESTS FOR THIS AND ALSO FALLBACK AND EVERYTHING POSSIBLE REALLY
-        this.serverQueueManager = new ServerQueueManager(this.server);
+        this.playerConnectionQueueManager = new PlayerConnectionQueueManager(this.server);
         this.proxyTradeManager = new ProxyTradeManager();
     }
 
@@ -236,7 +236,7 @@ public class PRProxy implements PRProtocolPlatform {
 
     private void startTasks() {
         this.gameServerPingManager.startTask();
-        this.serverQueueManager.startAll();
+        this.playerConnectionQueueManager.startAll();
     }
 
     @Override

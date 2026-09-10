@@ -22,7 +22,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 public class QueuePosNotifyTask {
     private static final Duration NOTIFY_INTERVAL = QueueReleaseTask.RELEASE_INTERVAL;
 
-    private final ServerQueue queue;
+    private final PlayerConnectionQueue queue;
     private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
 
     /**

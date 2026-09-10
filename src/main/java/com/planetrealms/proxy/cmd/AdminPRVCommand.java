@@ -3,7 +3,7 @@ package com.planetrealms.proxy.cmd;
 import dev.jorel.commandapi.arguments.LiteralArgument;
 import com.planetrealms.commons.logger.DebugLevel;
 import com.planetrealms.commons.utils.ColorUtils;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.protocol.annotation.PRCommand;
 import com.planetrealms.proxy.cmd.arg.EnumArgument;
 import com.planetrealms.proxy.config.ConfigPropertyClass;
