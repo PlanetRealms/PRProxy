@@ -123,15 +123,16 @@ public class PRProxy implements PRProtocolPlatform {
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
         this.registeredConfigs = PRAnnotationsReflection.registerConfigs(this.getClass().getClassLoader(), ConfigPropertyClass.class, this.getClass().getPackageName());
         this.sounds = new PRSounds(
-                this.fileLoader, 
+                this.fileLoader,
                 new File(this.dataDir.toFile(), "sounds.json"),
                 this.dataSavingManager,
                 this.gson
         );
+        this.sounds.loadAction(true);
 
         DEBUG_LOGGER.setUnexpectedErrorMessage(PRMessages.UNEXPECTED_ERROR.get());
         DEBUG_LOGGER.setUnexpectedErrorSound(INSTANCE.getSounds().get("unexpected-error"));
-        
+
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
         this.initializeManagers();
