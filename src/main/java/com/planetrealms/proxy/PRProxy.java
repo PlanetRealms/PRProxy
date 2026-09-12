@@ -2,6 +2,9 @@ package com.planetrealms.proxy;
 
 import com.google.gson.Gson;
 import com.google.inject.Inject;
+import com.planetrealms.commons.data.DataSavingManager;
+import com.planetrealms.protocol.logging.AudienceDebugLogger;
+import com.planetrealms.protocol.sound.PRSounds;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.player.connection.queue.PlayerConnectionQueueManager;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
@@ -19,7 +22,6 @@ import dev.jorel.commandapi.ExecutableCommand;
 import com.planetrealms.commons.PRCommons;
 import com.planetrealms.commons.file.FileLoader;
 import com.planetrealms.commons.logger.DebugLevel;
-import com.planetrealms.commons.logger.DebugLogger;
 import com.planetrealms.commons.mongo.MongoHandler;
 import com.planetrealms.event.EventSubscriber;
 import com.planetrealms.event.EventSubscription;
@@ -53,8 +55,10 @@ import org.bson.codecs.configuration.CodecRegistry;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.*;
 
 @Plugin(id = "prproxy", name = "PRProxy", version = com.planetrealms.proxy.BuildConstants.VERSION)
@@ -63,15 +67,17 @@ public class PRProxy implements PRProtocolPlatform {
     public static PRProxy INSTANCE;
     public static PRProtocol PROTOCOL;
     public static PRCommons COMMONS;
-    public static DebugLogger DEBUG_LOGGER;
+    public static AudienceDebugLogger DEBUG_LOGGER;
 
     private ProxyTestInfrastructure proxyTestInfrastructure;
     private final String serverId;
     private final ProxyServer server;
     private final Path dataDir;
     private final Logger logger;
+    private final DataSavingManager dataSavingManager = new DataSavingManager(10, Duration.ofSeconds(1));
     private final EventRegistry<ProtocolEvent> localEventRegistry = new SimpleEventRegistry<>(ProtocolEvent.class);
     private final Map<ProtocolEventBusType, ProtocolEventBus> eventBusMap = new EnumMap<>(ProtocolEventBusType.class);
+    private PRSounds sounds;
     private ProxyPlanetManager proxyPlanetManager;
     private GameServerManager gameServerManager;
     private GameServerPingManager gameServerPingManager;
@@ -97,7 +103,7 @@ public class PRProxy implements PRProtocolPlatform {
         this.dataDir = dataDir;
         this.logger = logger;
         this.serverId = PRProtocol.PROXY_SEVER_ID;
-        DEBUG_LOGGER = DebugLoggerFactory.create(logger, "PRProxy", DebugLevel.INFO);
+        DEBUG_LOGGER = DebugLoggerFactory.create(logger, server, "PRProxy", DebugLevel.INFO);
 
         INSTANCE = this;
         COMMONS = PRCommons.init(new PRCommons(Runnable::run));
@@ -116,15 +122,24 @@ public class PRProxy implements PRProtocolPlatform {
 
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
         this.registeredConfigs = PRAnnotationsReflection.registerConfigs(this.getClass().getClassLoader(), ConfigPropertyClass.class, this.getClass().getPackageName());
+        this.sounds = new PRSounds(
+                this.fileLoader, 
+                new File(this.dataDir.toFile(), "sounds.json"),
+                this.dataSavingManager,
+                this.gson
+        );
 
+        DEBUG_LOGGER.setUnexpectedErrorMessage(PRMessages.UNEXPECTED_ERROR.get());
+        DEBUG_LOGGER.setUnexpectedErrorSound(INSTANCE.getSounds().get("unexpected-error"));
+        
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
         this.initializeManagers();
 
         PRAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
-        
+
         this.startTasks();
-        
+
         // request info from running servers
         this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
 
@@ -136,7 +151,7 @@ public class PRProxy implements PRProtocolPlatform {
             throw new RuntimeException(e);
         }
     }
-    
+
     private void initializeManagers() {
         this.gameServerManager = new GameServerManager();
         this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore);
@@ -203,7 +218,7 @@ public class PRProxy implements PRProtocolPlatform {
         };
 
         this.commands.addAll(PRAnnotationsReflection.registerCommands(this.getClass().getClassLoader(), this.getClass().getPackageName()));
-        
+
         this.localEventBus = new SimpleEventBus<>(localEventRegistry, exceptionHandler);
 
         for (ProtocolEventBusType busType : ProtocolEventBusType.values())

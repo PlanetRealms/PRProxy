@@ -1,5 +1,6 @@
 package com.planetrealms.proxy.cmd;
 
+import com.planetrealms.proxy.PRMessages;
 import dev.jorel.commandapi.arguments.LiteralArgument;
 import com.planetrealms.commons.logger.DebugLevel;
 import com.planetrealms.commons.utils.ColorUtils;
@@ -22,6 +23,7 @@ public class AdminPRVCommand extends VelocityUsageCommandTree {
         this.withPermission("pr.admin.command.adminpr")
                 .then(new LiteralArgument("reload")
                         .executes((sender, args) -> {
+                            DEBUG_LOGGER.setUnexpectedErrorMessage(PRMessages.UNEXPECTED_ERROR.get());
                             INSTANCE.getRegisteredConfigs().values().forEach(ConfigPropertyClass::reload);
                             sender.sendMessage(ColorUtils.color("<green>Configuration files reloaded successfully."));
                         })
