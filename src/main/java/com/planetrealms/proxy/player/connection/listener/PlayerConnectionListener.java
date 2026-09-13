@@ -29,6 +29,7 @@ import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -209,7 +210,7 @@ public class PlayerConnectionListener {
             return;
         }
 
-        final String targetServer = event.getOriginalServer().getServerInfo().getName();
+        String targetServer = event.getOriginalServer().getServerInfo().getName();
         DEBUG_LOGGER.debug(
                 DebugSourceImpl.PLAYER_CONNECTION,
                 "Player " + playerName + " is connecting to server " + targetServer
@@ -221,11 +222,13 @@ public class PlayerConnectionListener {
         }
 
         if (targetServer.equals(PRConfig.QUEUE_SERVER.get())) {
-            this.handleInitialJoinAfterAuth(proxyPlayer, event, continuation);
-            return;
+            targetServer = this.handleInitialJoinAfterAuth(proxyPlayer, event, continuation);
+            // player will be sent to the queue server, we don't need to continue with the rest of the logic
+            if (targetServer == null)
+                return;
         }
 
-        var serverData = gameServerManager.get(targetServer);
+        final var serverData = gameServerManager.get(targetServer);
         if (serverData == null) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.PLAYER_CONNECTION,
@@ -241,6 +244,9 @@ public class PlayerConnectionListener {
         proxyPlayer.setLastServerType(serverType);
 
         final boolean initialJoin = previousServer == null;
+
+        final String finalTargetServer = serverData.getServerId();
+
         // This handles a strict sequence.
         // 1. Release Player from Previous Server (skipped if no previous server is found)
         // 2. Load Player Data
@@ -251,12 +257,12 @@ public class PlayerConnectionListener {
                 .thenCompose(ignored -> {
                             DEBUG_LOGGER.debug(
                                     DebugSourceImpl.PLAYER_CONNECTION,
-                                    "Posting player load request event for " + playerName + " to server " + targetServer
+                                    "Posting player load request event for " + playerName + " to server " + finalTargetServer
                             );
                             return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                                     .postToServerAndWaitForResponse(
                                             new DownstreamPlayerLoadRequestEvent(playerId, initialJoin),
-                                            targetServer
+                                            finalTargetServer
                                     );
                         }
                 )
@@ -278,18 +284,31 @@ public class PlayerConnectionListener {
                             if (!initialJoin) {
                                 DEBUG_LOGGER.debug(
                                         DebugSourceImpl.PLAYER_CONNECTION,
-                                        "Posting player switch server event for " + playerName + " from " + previousServer.getServerInfo().getName() + " to " + targetServer
+                                        "Posting player switch server event for " + playerName + " from " + previousServer.getServerInfo().getName() + " to " + finalTargetServer
                                 );
                                 INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                                         .post(
                                                 new DownstreamPlayerSwitchServerEvent(
                                                         playerId,
                                                         previousServer.getServerInfo().getName(),
-                                                        targetServer
+                                                        finalTargetServer
                                                 )
                                         );
                             }
 
+                            final RegisteredServer registeredServer = serverData.getRegisteredServer().orElse(null);
+                            if (registeredServer == null) {
+                                DEBUG_LOGGER.error(
+                                        DebugSourceImpl.PLAYER_CONNECTION,
+                                        "No registered server found for target server " + finalTargetServer
+                                                + " on connect for " + playerName
+                                );
+                                event.setResult(ServerResult.denied());
+                                continuation.resume();
+                                return;
+                            }
+
+                            event.setResult(ServerResult.allowed(registeredServer));
                             continuation.resume();
                         }
                 )
@@ -309,8 +328,10 @@ public class PlayerConnectionListener {
      * This is done because the {@link PlayerChooseInitialServerEvent} event is actually handled by VeloAuth and only when that plugin
      * forwards the player from the auth server to the queue server we should recognize it as initial join and handle it accordingly.
      * That can mean putting the player on the game server or keep them in queue.
+     *
+     * @return server id of the game server the player should be sent to, or null if the player should be sent to the queue server
      */
-    private void handleInitialJoinAfterAuth(PRProxyPlayer player, ServerPreConnectEvent event, Continuation continuation) {
+    private @Nullable String handleInitialJoinAfterAuth(PRProxyPlayer player, ServerPreConnectEvent event, Continuation continuation) {
         final String playerName = event.getPlayer().getUsername();
 
         final GameServerType targetType = player.teleportToLobbyOnJoin()
@@ -332,7 +353,7 @@ public class PlayerConnectionListener {
                     );
 
             continuation.resume();
-            return;
+            return null;
         }
 
         DEBUG_LOGGER.debug(
@@ -342,14 +363,7 @@ public class PlayerConnectionListener {
                         + server
         );
 
-        final GameServerType serverType = server.getServerType();
-        player.setLastServerType(serverType);
-
-        event.setResult(server.getRegisteredServer()
-                .map(ServerResult::allowed)
-                .orElse(ServerResult.denied())
-        );
-        continuation.resume();
+        return server.getServerId();
     }
 
     private CompletableFuture<Void> handlePlayerDataHandover(Player player, boolean initialJoin) {

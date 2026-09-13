@@ -23,7 +23,7 @@ dependencies {
     compileOnly("com.velocitypowered:velocity-api:4.1.0-SNAPSHOT")
     annotationProcessor("com.velocitypowered:velocity-api:4.1.0-SNAPSHOT")
 
-    implementation("com.planetrealms:PRProtocol-shadow:0.1-SNAPSHOT")
+    implementation("com.planetrealms:PRProtocol-all:0.1-SNAPSHOT")
     implementation("dev.jorel:commandapi-velocity-shade:11.2.0")
     implementation("com.planetrealms:PRTestEvents-proxy:0.1-SNAPSHOT") {
         isTransitive = false
@@ -61,9 +61,5 @@ project.eclipse.synchronizationTasks(generateTemplates)
 tasks {
     assemble {
         dependsOn(shadowJar)
-    }
-
-    shadowJar {
-        archiveClassifier.set("")
     }
 }
