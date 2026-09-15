@@ -2,6 +2,12 @@ package com.planetrealms.proxy;
 
 import com.google.gson.Gson;
 import com.google.inject.Inject;
+import com.planetrealms.commons.data.DataSavingManager;
+import com.planetrealms.protocol.logging.AudienceDebugLogger;
+import com.planetrealms.protocol.sound.PRSounds;
+import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
+import com.planetrealms.proxy.player.connection.queue.PlayerConnectionQueueManager;
+import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.planetrealms.proxy.test.ProxyTestInfrastructure;
 import com.rabbitmq.client.Channel;
 import com.velocitypowered.api.event.Subscribe;
@@ -16,7 +22,6 @@ import dev.jorel.commandapi.ExecutableCommand;
 import com.planetrealms.commons.PRCommons;
 import com.planetrealms.commons.file.FileLoader;
 import com.planetrealms.commons.logger.DebugLevel;
-import com.planetrealms.commons.logger.DebugLogger;
 import com.planetrealms.commons.mongo.MongoHandler;
 import com.planetrealms.event.EventSubscriber;
 import com.planetrealms.event.EventSubscription;
@@ -27,7 +32,7 @@ import com.planetrealms.event.impl.rabbitmq.RabbitManager;
 import com.planetrealms.event.registry.EventRegistry;
 import com.planetrealms.event.registry.SimpleEventRegistry;
 import com.planetrealms.morphia.Datastore;
-import com.planetrealms.protocol.DebugSourceImpl;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.protocol.PRProtocol;
 import com.planetrealms.protocol.PRProtocolPlatform;
 import com.planetrealms.protocol.annotation.reflection.PRAnnotationsReflection;
@@ -42,18 +47,18 @@ import com.planetrealms.proxy.config.ConfigPropertyClass;
 import com.planetrealms.proxy.logger.DebugLoggerFactory;
 import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
-import com.planetrealms.proxy.server.BackendServerManager;
-import com.planetrealms.proxy.server.BackendServerPingManager;
+import com.planetrealms.proxy.server.downstream.GameServerPingManager;
 import com.planetrealms.proxy.trade.ProxyTradeManager;
-import com.planetrealms.proxy.two_factor_auth.TwoFactorAuthManager;
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
 import org.bson.codecs.configuration.CodecRegistry;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.*;
 
 @Plugin(id = "prproxy", name = "PRProxy", version = com.planetrealms.proxy.BuildConstants.VERSION)
@@ -62,19 +67,22 @@ public class PRProxy implements PRProtocolPlatform {
     public static PRProxy INSTANCE;
     public static PRProtocol PROTOCOL;
     public static PRCommons COMMONS;
-    public static DebugLogger DEBUG_LOGGER;
+    public static AudienceDebugLogger DEBUG_LOGGER;
 
     private ProxyTestInfrastructure proxyTestInfrastructure;
     private final String serverId;
     private final ProxyServer server;
     private final Path dataDir;
     private final Logger logger;
+    private final DataSavingManager dataSavingManager = new DataSavingManager(10, Duration.ofSeconds(1));
     private final EventRegistry<ProtocolEvent> localEventRegistry = new SimpleEventRegistry<>(ProtocolEvent.class);
     private final Map<ProtocolEventBusType, ProtocolEventBus> eventBusMap = new EnumMap<>(ProtocolEventBusType.class);
-    private final TwoFactorAuthManager twoFactorAuthManager = new TwoFactorAuthManager();
-    private final ProxyPlanetManager proxyPlanetManager = new ProxyPlanetManager();
-    private final BackendServerManager backendServerManager = new BackendServerManager();
-    private final BackendServerPingManager backendServerPingManager = new BackendServerPingManager();
+    private PRSounds sounds;
+    private ProxyPlanetManager proxyPlanetManager;
+    private GameServerManager gameServerManager;
+    private GameServerPingManager gameServerPingManager;
+    private PlayerConnectionQueueManager playerConnectionQueueManager;
+    private PlayerConnectionRouter playerConnectionRouter;
     // private final Logger logger;
     private final GsonFactory gsonFactory = new GsonFactory();
     private Gson gson;
@@ -95,7 +103,7 @@ public class PRProxy implements PRProtocolPlatform {
         this.dataDir = dataDir;
         this.logger = logger;
         this.serverId = PRProtocol.PROXY_SEVER_ID;
-        DEBUG_LOGGER = DebugLoggerFactory.create(logger, "PRProxy", DebugLevel.INFO);
+        DEBUG_LOGGER = DebugLoggerFactory.create(logger, server, "PRProxy", DebugLevel.INFO);
 
         INSTANCE = this;
         COMMONS = PRCommons.init(new PRCommons(Runnable::run));
@@ -114,19 +122,46 @@ public class PRProxy implements PRProtocolPlatform {
 
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
         this.registeredConfigs = PRAnnotationsReflection.registerConfigs(this.getClass().getClassLoader(), ConfigPropertyClass.class, this.getClass().getPackageName());
-        this.proxyTradeManager = new ProxyTradeManager();
+        this.sounds = new PRSounds(
+                this.fileLoader,
+                new File(this.dataDir.toFile(), "sounds.json"),
+                this.dataSavingManager,
+                this.gson
+        );
+        this.sounds.loadAction(true);
+
+        DEBUG_LOGGER.setUnexpectedErrorMessage(PRMessages.UNEXPECTED_ERROR.get());
+        DEBUG_LOGGER.setUnexpectedErrorSound(INSTANCE.getSounds().get("unexpected-error"));
 
         this.initializeMongoDatastore();
         this.initializeMessageQueue();
+        this.initializeManagers();
+
+        PRAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
+
         this.startTasks();
 
+        // request info from running servers
+        this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
+
+        // FIXME get this from the panel .env somehow
         this.proxyTestInfrastructure = new ProxyTestInfrastructure(this);
         try {
             this.proxyTestInfrastructure.initialize();
         } catch (Exception e) {
-            // FIXME do this nicely!! MAYBE CONFIG TEST OPTION? PROBS NOT, WOULD SUCK ON BUILD
             throw new RuntimeException(e);
         }
+    }
+
+    private void initializeManagers() {
+        this.gameServerManager = new GameServerManager();
+        this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore);
+        this.playerConnectionRouter = new PlayerConnectionRouter(this.gameServerManager);
+        this.proxyPlanetManager = new ProxyPlanetManager();
+        this.gameServerPingManager = new GameServerPingManager(this.gameServerManager);
+        // FIXME WRITE PROPER BOT TESTS FOR THIS AND ALSO FALLBACK AND EVERYTHING POSSIBLE REALLY
+        this.playerConnectionQueueManager = new PlayerConnectionQueueManager(this.server);
+        this.proxyTradeManager = new ProxyTradeManager();
     }
 
     @Subscribe
@@ -156,8 +191,6 @@ public class PRProxy implements PRProtocolPlatform {
                 this.getClass().getClassLoader(),
                 codecRegistry
         );
-
-        this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore);
     }
 
     private void initializeMessageQueue() {
@@ -187,13 +220,10 @@ public class PRProxy implements PRProtocolPlatform {
 
         this.commands.addAll(PRAnnotationsReflection.registerCommands(this.getClass().getClassLoader(), this.getClass().getPackageName()));
 
-        PRAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
         this.localEventBus = new SimpleEventBus<>(localEventRegistry, exceptionHandler);
 
         for (ProtocolEventBusType busType : ProtocolEventBusType.values())
             this.registerEventBus(busType, exceptionHandler);
-
-        this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
     }
 
     private void registerEventBus(ProtocolEventBusType busType, EventBus.EventExceptionHandler exceptionHandler) {
@@ -221,7 +251,8 @@ public class PRProxy implements PRProtocolPlatform {
     }
 
     private void startTasks() {
-        this.backendServerPingManager.startTask();
+        this.gameServerPingManager.startTask();
+        this.playerConnectionQueueManager.startAll();
     }
 
     @Override

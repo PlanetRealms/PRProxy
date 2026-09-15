@@ -1,0 +1,163 @@
+package com.planetrealms.proxy.player.connection.queue;
+
+import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
+import com.planetrealms.proxy.server.downstream.GameServer;
+import com.velocitypowered.api.proxy.Player;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
+import com.planetrealms.proxy.player.PRProxyPlayer;
+import com.velocitypowered.api.scheduler.Scheduler;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
+import static com.planetrealms.proxy.PRProxy.INSTANCE;
+
+@RequiredArgsConstructor
+public class QueueReleaseTask {
+    public static final Duration RELEASE_INTERVAL = Duration.ofSeconds(3);
+
+    private final PlayerConnectionQueue queue;
+    private final Scheduler scheduler = INSTANCE.getServer().getScheduler();
+    private final PlayerConnectionRouter playerConnectionRouter = INSTANCE.getPlayerConnectionRouter();
+    private final AtomicBoolean scheduled = new AtomicBoolean();
+
+    public void start() {
+        scheduler.buildTask(
+                        INSTANCE,
+                        _ -> this.requestRelease("periodic social-server capacity check")
+                )
+                .repeat(RELEASE_INTERVAL)
+                .schedule();
+    }
+
+    public void requestRelease(@NotNull String reason) {
+        if (!scheduled.compareAndSet(false, true))
+            return;
+
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
+                "Queue release requested: " + reason
+        );
+
+        scheduler.buildTask(INSTANCE, _ -> {
+                    try {
+                        this.releaseNextPlayer();
+                    } finally {
+                        scheduled.set(false);
+                    }
+                })
+                .schedule();
+    }
+
+    private void releaseNextPlayer() {
+        final QueuedPlayer next = queue.next();
+
+        if (next == null) {
+            DEBUG_LOGGER.debug(
+                    DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
+                    "Queue is empty; no player to release"
+            );
+            return;
+        }
+
+        final Player online = INSTANCE.getServer()
+                .getPlayer(next.playerId())
+                .orElse(null);
+
+        if (online == null) {
+            DEBUG_LOGGER.debug(
+                    DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
+                    "Removing offline queued player "
+                            + next.playerId()
+            );
+
+            queue.remove(next.playerId());
+
+            // Continue in case another queued player is available.
+            this.releaseNextPlayer();
+            return;
+        }
+
+        final PRProxyPlayer proxyPlayer = INSTANCE.getProxyPlayerManager().getFromCache(next.playerId());
+
+        if (proxyPlayer == null) {
+            DEBUG_LOGGER.warn(
+                    DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
+                    "Removing queued player without proxy data "
+                            + next.playerId()
+            );
+
+            queue.remove(next.playerId());
+
+            // Continue in case another queued player is available.
+            this.releaseNextPlayer();
+            return;
+        }
+
+        final GameServer targetServer = playerConnectionRouter.chooseInitialServer(
+                proxyPlayer,
+                next.targetType()
+        );
+
+        if (targetServer == null) {
+            DEBUG_LOGGER.info(
+                    DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
+                    "No social server below soft-cap for queued player "
+                            + next.playerId()
+                            + ", target type="
+                            + next.targetType()
+                            + "; player remains queued"
+            );
+
+            return;
+        }
+
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
+                "Releasing queued player "
+                        + next.playerId()
+                        + " to "
+                        + targetServer.getServerId()
+        );
+
+        /*
+         * Release only one player per task execution.
+         *
+         * The connection is asynchronous. Waiting for the next scheduled
+         * release prevents several queued players from being assigned based
+         * on stale player-count data at the same time.
+         */
+        online.createConnectionRequest(targetServer.getRegisteredServer().orElseThrow())
+                .connectWithIndication()
+                .thenAccept(success -> {
+                    if (success) {
+                        queue.remove(next.playerId());
+
+                        DEBUG_LOGGER.debug(
+                                DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
+                                "Successfully released queued player "
+                                        + next.playerId()
+                        );
+                    } else {
+                        DEBUG_LOGGER.warn(
+                                DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
+                                "Failed to release queued player due to connection failure "
+                                        + next.playerId()
+                        );
+                    }
+                })
+                .exceptionally(error -> {
+                    DEBUG_LOGGER.error(
+                            DebugSourceImpl.PLAYER_CONNECTION_QUEUE,
+                            "Failed to release queued player "
+                                    + next.playerId(),
+                            error
+                    );
+
+                    return null;
+                });
+    }
+}

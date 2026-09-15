@@ -1,4 +1,4 @@
-package com.planetrealms.proxy.player.listener.upstream;
+package com.planetrealms.proxy.player.connection.listener.upstream;
 
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.planetrealms.protocol.event.ProtocolEventSubscriber;

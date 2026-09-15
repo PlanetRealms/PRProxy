@@ -1,15 +1,12 @@
 package com.planetrealms.proxy.player;
 
 import com.google.common.cache.CacheBuilder;
+import com.planetrealms.proxy.server.downstream.GameServer;
+import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.ServerConnection;
 import com.planetrealms.commons.mongo.MongoDataMapManager;
 import com.planetrealms.morphia.Datastore;
-import com.planetrealms.protocol.DebugSourceImpl;
-import com.planetrealms.protocol.event.player.connection.DownstreamPlayerDisconnectEvent;
-import com.planetrealms.protocol.event.player.connection.DownstreamPlayerUnloadRequestEvent;
-import com.planetrealms.protocol.server.ProtocolServerType;
-import com.planetrealms.proxy.ProtocolEventBusType;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,61 +49,40 @@ public class PRProxyPlayerManager extends MongoDataMapManager<UUID, PRProxyPlaye
         return this.getFromCache(player.getUniqueId());
     }
 
-    public void sendDisconnectEvent(@NotNull Player player) {
-        if (this.getFromCache(player) == null) return;
-
-        final UUID playerId = player.getUniqueId();
-        final Optional<ServerConnection> currentServer = player.getCurrentServer();
-        // FIXME add a print?? and maybe remove from cache here as well??
-        if (currentServer.isEmpty()) {
-            this.unloadPlayer(playerId, null, null);
-            return; // no server found, probably crashed or closed
-        }
-
-        final String serverName = currentServer.get().getServerInfo().getName();
-        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .postToServerAndWaitForResponse(
-                        new DownstreamPlayerUnloadRequestEvent(playerId, false),
-                        currentServer.get().getServerInfo().getName()
-                )
-                .thenAccept(response -> this.unloadPlayer(playerId, serverName, response.getLastPlanetId()))
-                .exceptionally(ex -> {
-                    DEBUG_LOGGER.error(
-                            DebugSourceImpl.PROTOCOL_EVENTS,
-                            "An error occurred while unloading player: " + ex);
-                    return null;
-                });
-
-        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamPlayerDisconnectEvent(playerId, player.getUsername()));
-    }
-
     public void setPlayerPlanetId(@NotNull UUID playerId, @Nullable UUID planetId) {
-        System.out.println("Changing planet ID for " + playerId + " to " + planetId);
-
-        final PRProxyPlayer PRPlayer = this.getFromCache(playerId);
-        PRPlayer.setPlanetId(planetId);
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.PLAYER_DATA,
+                "Setting planet ID for player " + playerId + " to " + planetId
+        );
+        final PRProxyPlayer prPlayer = this.getFromCache(playerId);
+        prPlayer.setPlanetId(planetId);
     }
 
     /**
      * This unloads the player from the cache, and also sets their last server type.
-     * @param playerId Player ID to unload
-     * @param serverName Server name that they disconnected from
+     *
+     * @param playerId   Player ID to unload
+     * @param gameServer Server that they disconnected from, can be null if they were not connected to any server
      */
-    public void unloadPlayer(@NotNull UUID playerId, @Nullable String serverName, @Nullable UUID lastPlanetId) {
-        final PRProxyPlayer PRPlayer = this.getFromCache(playerId);
+    public void unloadPlayer(@NotNull UUID playerId, @Nullable GameServer gameServer, @Nullable UUID lastPlanetId) {
+        final PRProxyPlayer prPlayer = this.getFromCache(playerId);
 
-        System.out.println("Unloading player " + playerId);
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.PLAYER_DATA,
+                "Unloading player " + playerId + " from cache. Last server: " + (gameServer != null ? gameServer.getServerId() : "null") + ", last planet: " + lastPlanetId
+        );
 
-        if (serverName != null) {
-            final ProtocolServerType serverType = INSTANCE.getBackendServerManager().get(serverName).serverType();
-
-            System.out.println("PR PLAYER = " + PRPlayer);
-
-            PRPlayer.setLastServerType(serverType);
-            PRPlayer.setLastPlanetId(lastPlanetId);
+        if (gameServer != null) {
+            prPlayer.setLastServerType(gameServer.getServerType());
+            prPlayer.setLastPlanetId(lastPlanetId);
         }
 
         this.removeFromCache(playerId);
-        this.saveValue(PRPlayer);
+        this.saveValue(prPlayer);
+
+        DEBUG_LOGGER.debug(
+                DebugSourceImpl.PLAYER_DATA,
+                "Player " + playerId + " unloaded from cache and saved to database."
+        );
     }
 }
