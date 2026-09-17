@@ -243,7 +243,8 @@ public class PlayerConnectionListener {
         final GameServerType serverType = serverData.getServerType();
         proxyPlayer.setLastServerType(serverType);
 
-        final boolean initialJoin = previousServer == null;
+        // If the player is coming for the first time or from the queue server, we consider it an initial join. Otherwise, it's a server switch.
+        final boolean initialJoin = previousServer == null || previousServer.getServerInfo().getName().equals(PRConfig.QUEUE_SERVER.get());
 
         final String finalTargetServer = serverData.getServerId();
 
