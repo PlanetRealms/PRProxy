@@ -43,7 +43,7 @@ public final class ProxyTestInfrastructure {
         ProxyTestEventRegistrations.registerAll(localEventRegistry);
 
         final Channel channel = plugin.getRabbitManager().createChannel();
-        // FIXME handle this nicely!
+        // FIXME take from config
         final String exchange = "mlp.test.proxy.events";
         final String queueName = plugin.getServerId() + ".test.proxy.events";
 
