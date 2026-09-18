@@ -1,5 +1,19 @@
+# Server used when a player must wait before joining a backend.
 queue-server: queue
+# Server responsible for authenticating players before they enter the network.
 auth-server: auth
+
+# Enables communication with the test infrastructure.
+#
+# When test mode is enabled, the proxy listens for events from the test
+# exchange. This is used by automated bots to connect to the network and
+# verify their expected actions.
+#
+# In normal mode, the proxy listens on the network's regular proxy-event
+# exchange instead.
+test:
+  enabled: false
+  exchange: pr.test.proxy.events
 
 rabbitmq:
   host: 127.0.0.1
@@ -10,91 +24,84 @@ rabbitmq:
     SKYBLOCK: planetrealms.proxy.events
 
 balancing:
+  planet:
+    # Used when the player does not already have an active planet server.
+    #
+    # The balancer selects the server with the lowest score:
+    #
+    #   score =
+    #       connected-players * player-factor
+    #       + assigned-planets * planet-factor
+    #
+    # Planet affinity has priority over this calculation. If the player's
+    # planet already has an available server, that server is selected directly.
+    #
+    # Increase player-factor to spread players more evenly across servers.
+    # Decrease it if keeping planets together matters more than population
+    # balance.
+    player-factor: 1.8
+
+    # Controls how strongly the number of assigned planets affects selection.
+    #
+    # Increase planet-factor to distribute planets more evenly between
+    # servers. Decrease it to allow more planets to share the same server
+    # when player population is the more important concern.
+    #
+    # This is only a balancing preference, not a capacity limit.
+    planet-factor: 1.2
+
   social:
-    # Per-social-backend target population for new network joins.
+    # Target population used for initial network joins.
     #
-    # This value is evaluated independently for every social server.
+    # A server is eligible for a new player only while its population is below
+    # this value. If every eligible social server has reached the soft-cap,
+    # the player should be sent to the queue by the connection router.
     #
-    # A new player may join immediately only if at least one eligible social
-    # backend currently has fewer than this number of players.
+    # This is not a hard limit. It does not disconnect players, prevent server
+    # switching, or stop the balancer from selecting a busier server later.
     #
-    # With soft-cap: 1:
-    #   - A server with 0 players is eligible.
-    #   - A server with 1 player is already at the soft-cap.
-    #   - A server with 2 players is above the soft-cap.
-    #   - Once every eligible social server has at least 1 player, new
-    #     network joins are sent to the queue.
-    #
-    # This is not a hard limit. It does not disconnect players, prevent
-    # existing players from switching servers, or stop a server from being
-    # selected during normal in-network balancing.
+    # Increase it to keep fewer, more populated social servers online.
+    # Decrease it to spread players across more servers.
     soft-cap: 70
 
-    # Controls how strongly backend population affects server selection.
+    # Controls how strongly server population reduces its selection score.
     #
-    # The load penalty is calculated approximately as:
+    # The approximate penalty is:
     #
-    #   load-penalty =
-    #       (players-on-server / soft-cap) * load-weight
+    #   (connected-players / soft-cap) * load-weight
     #
-    # With soft-cap: 1 and load-weight: 10.0:
-    #   - 0 players produces a load penalty of 0.0.
-    #   - 1 player produces a load penalty of 10.0.
-    #   - 2 players produces a load penalty of 20.0.
+    # Increase load-weight to prioritize even population distribution and avoid
+    # busy servers. Decrease it to prefer playing with friends or planet
+    # members, even when their server is more populated.
     #
-    # A higher value makes the balancer distribute players more aggressively.
-    # A lower value makes social affinity more important.
-    #
-    # This value does not impose a capacity limit. It only subtracts points
-    # from a candidate server's score.
-    #
-    # Because soft-cap is currently 1, this value has a very strong effect:
-    # one player already represents 100% of the reference load.
-    load-weight: 2
+    # This is not a capacity limit. It only makes populated servers less
+    # attractive during selection.
+    load-weight: 2.0
 
-    # Controls the score bonus for friends currently connected to a candidate
-    # social backend.
+    # Controls the importance of friends already connected to a server.
     #
-    # The friend count should use diminishing returns, for example:
+    # Friend affinity adds:
     #
-    #   friend-bonus = log1p(friend-count) * friend-weight
+    #   log1p(friend-count) * friend-weight
     #
-    # This prevents a server containing 100 friends from always winning over
-    # a much less populated server.
+    # The logarithmic curve gives the first few friends meaningful influence
+    # while preventing a server with many friends from always winning.
     #
-    # With friend-weight: 4.0, the approximate bonuses are:
-    #   - 0 friends  -> 0.00 points
-    #   - 1 friend    -> 2.77 points
-    #   - 5 friends   -> 7.17 points
-    #   - 10 friends  -> 9.59 points
-    #   - 50 friends  -> 15.73 points
-    #   - 100 friends -> 18.46 points
-    #
-    # A higher value makes the balancer prioritize playing with friends more
-    # strongly. A lower value makes population distribution more important.
+    # Increase it to keep players with their friends more often. Decrease it
+    # if population distribution should take priority.
     friend-weight: 4.0
 
-    # Controls the score bonus for planet members currently connected to a
-    # candidate social backend.
+    # Controls the importance of planet members already connected to a server.
     #
-    # The planet-member count should also use diminishing returns:
+    # Planet-member affinity adds:
     #
-    #   planet-member-bonus =
-    #       log1p(planet-member-count) * planet-member-weight
+    #   log1p(planet-member-count) * planet-member-weight
     #
-    # With planet-member-weight: 6.0, the approximate bonuses are:
-    #   - 0 planet members -> 0.00 points
-    #   - 1 planet member  -> 4.16 points
-    #   - 5 planet members  -> 10.75 points
-    #   - 10 planet members -> 14.39 points
-    #   - 50 planet members -> 23.59 points
-    #   - 100 planet members -> 27.69 points
+    # This normally has more influence than friend affinity because members of
+    # the same planet are treated as a stronger social group.
     #
-    # This is intentionally stronger than friend-weight because planet
-    # members are usually a more meaningful social grouping for PlanetRealms.
-    #
-    # A higher value keeps members of the same planet together more often.
-    # A lower value allows load balancing to separate them more readily.
+    # Increase it to keep planet members together more consistently. Decrease
+    # it if planet members should be distributed more evenly between servers.
     planet-member-weight: 6.0
 
 mongodb:
@@ -107,9 +114,7 @@ mongodb:
   uri: ''
 
 keep-alive:
+  # Maximum time, in milliseconds, to wait for a keep-alive response.
   timeout: 5000
+  # Interval, in milliseconds, between keep-alive messages.
   interval: 10000
-
-planet-balance:
-  planet-factor: 1.2
-  player-factor: 1.8

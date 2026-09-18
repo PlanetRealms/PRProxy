@@ -144,12 +144,17 @@ public class PRProxy implements PRProtocolPlatform {
         // request info from running servers
         this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
 
-        // FIXME get this from the panel .env somehow
-        this.proxyTestInfrastructure = new ProxyTestInfrastructure(this);
-        try {
-            this.proxyTestInfrastructure.initialize();
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+        if (PRConfig.Test.ENABLED.get()) {
+            DEBUG_LOGGER.info(
+                    DebugSourceImpl.TEST,
+                    "Proxy is running in test mode. Test infrastructure will be initialized."
+            );
+            this.proxyTestInfrastructure = new ProxyTestInfrastructure(this);
+            try {
+                this.proxyTestInfrastructure.initialize();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
         }
     }
 
