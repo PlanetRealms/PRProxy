@@ -102,7 +102,7 @@ public class PRProxy implements PRProtocolPlatform {
         this.server = server;
         this.dataDir = dataDir;
         this.logger = logger;
-        this.serverId = PRProtocol.PROXY_SEVER_ID;
+        this.serverId = PRProtocol.PROXY_SERVER_ID;
         DEBUG_LOGGER = DebugLoggerFactory.create(logger, server, "PRProxy", DebugLevel.INFO);
 
         INSTANCE = this;
