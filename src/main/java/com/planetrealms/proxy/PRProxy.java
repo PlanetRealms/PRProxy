@@ -144,6 +144,8 @@ public class PRProxy implements PRProtocolPlatform {
         // request info from running servers
         this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
 
+
+        System.out.println("IS TEST ENABLED = " + PRConfig.Test.ENABLED.get());
         if (PRConfig.Test.ENABLED.get()) {
             DEBUG_LOGGER.info(
                     DebugSourceImpl.TEST,

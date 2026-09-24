@@ -3,7 +3,6 @@ package com.planetrealms.proxy.test.listeners;
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCEventSubscriber;
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCResponse;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
-import com.planetrealms.protocol.server.ProtocolServerData;
 import com.planetrealms.proxy.PRProxy;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.player.PRProxyPlayer;
@@ -52,12 +51,8 @@ public final class SendPlayerToServerTestListener implements RPCEventSubscriber<
                             final Set<String> playersOnServer = server.getPlayersConnected().stream()
                                     .map(Player::getUsername)
                                     .collect(Collectors.toUnmodifiableSet());
-
-                            final ProtocolServerData protocolServerData = new ProtocolServerData(
-                                    server.getServerInfo().getName(),
-                                    event.getTargetServerType()
-                            );
-                            final var proxyServer = new ProxyServer(protocolServerData, playersOnServer);
+                            
+                            final var proxyServer = new ProxyServer(server.getServerInfo().getName(), playersOnServer);
 
                             return RPCResponse.forEvent(event, proxyServer);
                         });
