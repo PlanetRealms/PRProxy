@@ -33,8 +33,14 @@ public enum GameServerType {
             case LOBBY -> LOBBY;
             case PLANETS -> PLANETS;
             case NETHER -> NETHER;
-            default ->
-                    throw new IllegalArgumentException("Unimplemented protocol server type: " + type + " for backend server type mapping.");
+            default -> throw new IllegalArgumentException("Unimplemented protocol server type: " + type + " for backend server type mapping.");
+        };
+    }
+    
+    public static boolean isProtocolType(@NotNull ProtocolServerType type) {
+        return switch (type) {
+            case LOBBY, PLANETS, NETHER -> true;
+            default -> false;
         };
     }
 

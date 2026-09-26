@@ -1,11 +1,11 @@
 package com.planetrealms.proxy.server.downstream.balancing.impl.social;
 
+import com.planetrealms.proxy.PRConfig.Balancing.Social;
 import com.planetrealms.proxy.server.downstream.GameServerIndexes;
 import com.planetrealms.proxy.server.downstream.balancing.affinity.SocialAffinityProvider;
 import com.planetrealms.proxy.server.downstream.SocialGameServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
-import com.planetrealms.proxy.PRConfig.SocialBalance;
 import com.planetrealms.proxy.server.downstream.balancing.BalancedServerFinder;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import lombok.RequiredArgsConstructor;
@@ -128,7 +128,7 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
 
     private boolean isBelowSoftCap(@NotNull SocialGameServer socialServer) {
         return socialServer.getRegisteredServer()
-                .map(server -> server.getPlayersConnected().size() < SocialBalance.SOFT_CAP.get())
+                .map(server -> server.getPlayersConnected().size() < Social.SOFT_CAP.get())
                 .orElse(false);
     }
 
@@ -156,16 +156,16 @@ public class SocialBalancedServerFinder implements BalancedServerFinder<SocialGa
                 affinityProvider.planetMembersOnServer(player, server)
         );
 
-        final double loadRatio = (double) players / Math.max(1, SocialBalance.SOFT_CAP.get());
+        final double loadRatio = (double) players / Math.max(1, Social.SOFT_CAP.get());
 
         final double socialScore =
                 Math.log1p(friends)
-                        * SocialBalance.FRIEND_WEIGHT.get()
+                        * Social.FRIEND_WEIGHT.get()
                         + Math.log1p(planetMembers)
-                        * SocialBalance.PLANET_MEMBER_WEIGHT.get();
+                        * Social.PLANET_MEMBER_WEIGHT.get();
 
         final double loadPenalty =
-                loadRatio * SocialBalance.LOAD_WEIGHT.get();
+                loadRatio * Social.LOAD_WEIGHT.get();
 
         final double score = socialScore - loadPenalty;
 

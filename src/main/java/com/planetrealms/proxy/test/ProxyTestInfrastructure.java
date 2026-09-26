@@ -8,6 +8,7 @@ import com.planetrealms.event.impl.rabbitmq.RabbitEventBus;
 import com.planetrealms.event.registry.EventRegistry;
 import com.planetrealms.event.registry.SimpleEventRegistry;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
+import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.PRProxy;
 import com.rabbitmq.client.Channel;
 import org.jetbrains.annotations.NotNull;
@@ -43,8 +44,7 @@ public final class ProxyTestInfrastructure {
         ProxyTestEventRegistrations.registerAll(localEventRegistry);
 
         final Channel channel = plugin.getRabbitManager().createChannel();
-        // FIXME take from config
-        final String exchange = "mlp.test.proxy.events";
+        final String exchange = PRConfig.Test.EXCHANGE.get();
         final String queueName = plugin.getServerId() + ".test.proxy.events";
 
         this.proxyTestEventBus = new RabbitEventBus<>(

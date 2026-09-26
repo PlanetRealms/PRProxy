@@ -1,11 +1,11 @@
 package com.planetrealms.proxy.server.downstream.balancing.impl.planet;
 
+import com.planetrealms.proxy.PRConfig.Balancing.Planet;
 import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
-import com.planetrealms.proxy.PRConfig.PlanetBalance;
 import com.planetrealms.proxy.server.downstream.balancing.BalancedServerFinder;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import org.jetbrains.annotations.NotNull;
@@ -90,8 +90,8 @@ public class PlanetBalancedServerFinder implements BalancedServerFinder<GameServ
                 .size();
 
         // score based on number of players and number of planets, lower is better
-        final double score = players * PlanetBalance.PLAYER_FACTOR.get()
-                + planets * PlanetBalance.PLANET_FACTOR.get();
+        final double score = players * Planet.PLAYER_FACTOR.get()
+                + planets * Planet.PLANET_FACTOR.get();
 
         return new TemporaryServerInfo(gameServer, score);
     }

@@ -3,8 +3,8 @@ package com.planetrealms.proxy.test.listeners;
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCEventSubscriber;
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCResponse;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
-import com.planetrealms.protocol.server.ProtocolServerData;
-import com.planetrealms.proxy.PRProxy;
+import com.planetrealms.protocol.server.ProtocolServerType;
+import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.downstream.GameServer;
@@ -27,15 +27,20 @@ public final class SendPlayerToServerTestListener implements RPCEventSubscriber<
 
     @Override
     public @NotNull CompletableFuture<RPCResponse<?>> onEvent(@NotNull SendPlayerToServerEvent event) {
-        final Player player = PRProxy.INSTANCE.getServer().getPlayer(event.getPlayerName()).orElse(null);
-        final PRProxyPlayer proxyPlayer = PRProxy.INSTANCE.getProxyPlayerManager().getFromCache(player);
+        final com.velocitypowered.api.proxy.ProxyServer server = INSTANCE.getServer();
+        final Player player = server.getPlayer(event.getPlayerName()).orElse(null);
+        final PRProxyPlayer proxyPlayer = INSTANCE.getProxyPlayerManager().getFromCache(player);
+        final ProtocolServerType protocolServerType = event.getTargetServerType();
 
-        if (proxyPlayer != null) {
-            final GameServer chosen = playerConnectionRouter.chooseServer(proxyPlayer, GameServerType.fromProtocol(event.getTargetServerType()));
+        if (proxyPlayer == null) 
+            return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
+        
+        if (GameServerType.isProtocolType(protocolServerType)) {
+            final GameServer chosen = playerConnectionRouter.chooseServer(proxyPlayer, GameServerType.fromProtocol(protocolServerType));
             if (chosen != null) {
-                final RegisteredServer server = chosen.getRegisteredServer().orElseThrow();
+                final RegisteredServer registeredServer = chosen.getRegisteredServer().orElseThrow();
 
-                return player.createConnectionRequest(server)
+                return player.createConnectionRequest(registeredServer)
                         .connectWithIndication()
                         .exceptionally(ex -> {
                             DEBUG_LOGGER.error(
@@ -49,21 +54,45 @@ public final class SendPlayerToServerTestListener implements RPCEventSubscriber<
                             if (!connection)
                                 return null;
 
-                            final Set<String> playersOnServer = server.getPlayersConnected().stream()
+                            final Set<String> playersOnServer = registeredServer.getPlayersConnected().stream()
                                     .map(Player::getUsername)
                                     .collect(Collectors.toUnmodifiableSet());
 
-                            final ProtocolServerData protocolServerData = new ProtocolServerData(
-                                    server.getServerInfo().getName(),
-                                    event.getTargetServerType()
-                            );
-                            final var proxyServer = new ProxyServer(protocolServerData, playersOnServer);
+                            final var proxyServer = new ProxyServer(chosen.getServerId(), protocolServerType, playersOnServer);
 
                             return RPCResponse.forEvent(event, proxyServer);
                         });
             }
+            return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
+        } else {
+            return switch (protocolServerType) {
+                case QUEUE -> CompletableFuture.completedFuture(RPCResponse.forEvent(
+                        event,
+                        this.getNonGameServer(PRConfig.QUEUE_SERVER.get(), ProtocolServerType.QUEUE)
+                ));
+                case AUTH -> CompletableFuture.completedFuture(RPCResponse.forEvent(
+                        event,
+                        this.getNonGameServer(PRConfig.AUTH_SERVER.get(), ProtocolServerType.AUTH)
+                ));
+                default -> CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
+            };
+        }
+    }
+
+
+    private ProxyServer getNonGameServer(@NotNull String serverId, @NotNull ProtocolServerType protocolServerType) {
+        final com.velocitypowered.api.proxy.ProxyServer server = INSTANCE.getServer();
+        final RegisteredServer registeredServer = server.getServer(serverId).orElse(null);
+
+        if (registeredServer != null) {
+            final Set<String> playersOnServer = registeredServer.getPlayersConnected().stream()
+                    .map(Player::getUsername)
+                    .collect(Collectors.toUnmodifiableSet());
+
+            return new ProxyServer(serverId, protocolServerType, playersOnServer);
         }
 
-        return CompletableFuture.completedFuture(RPCResponse.forEvent(event, null));
+        return null;
+
     }
 }
