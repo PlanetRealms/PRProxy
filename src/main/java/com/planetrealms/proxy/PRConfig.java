@@ -63,8 +63,8 @@ public class PRConfig extends ConfigPropertyClass {
     
     public static class Balancing {
         public static class Planet {
-            public static final ConfigProperty<Float> PLANET_FACTOR = new ConfigProperty<>(Float.class, "planet-balance", "planet-factor");
-            public static final ConfigProperty<Float> PLAYER_FACTOR = new ConfigProperty<>(Float.class, "planet-balance", "player-factor");
+            public static final ConfigProperty<Float> PLANET_FACTOR = new ConfigProperty<>(Float.class, "balancing", "planet", "planet-factor");
+            public static final ConfigProperty<Float> PLAYER_FACTOR = new ConfigProperty<>(Float.class, "balancing", "planet", "player-factor");
         }
 
         public static final class Social {
