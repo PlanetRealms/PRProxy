@@ -13,7 +13,7 @@ import org.jetbrains.annotations.NotNull;
 public final class ProxyTestEventRegistrations {
     private ProxyTestEventRegistrations() {}
 
-    // FIXME annotation based and reflcetion!
+    // FIXME annotation based and reflcetion??
     public static void registerAll(@NotNull EventRegistry<RabbitEvent> registry) {
         registry.subscribe(GetPlayerServerEvent.class, new GetPlayerServerTestListener());
         registry.subscribe(GetRegisteredServersEvent.class, new GetRegisteredServersTestListener());
