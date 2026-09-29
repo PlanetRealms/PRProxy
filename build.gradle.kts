@@ -4,7 +4,7 @@ import org.jetbrains.gradle.ext.taskTriggers
 plugins {
     java
     eclipse
-    id("com.planetrealms.java-conventions") version "1.0.0"
+    id("com.planetrealms.java-conventions") version "1.1.0"
     id("io.freefair.lombok") version "9.5.0"
     id("org.jetbrains.gradle.plugin.idea-ext") version "1.4.1"
     id("com.gradleup.shadow") version "9.6.0"
