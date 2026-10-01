@@ -1,0 +1,20 @@
+[
+  {
+    "permission": "pr.commands.admin",
+    "admin": true
+  },
+  {
+    "permission": "pr.commands.default",
+    "admin": false,
+    "commands": [
+      "skills",
+      "go",
+      "points",
+      "bank",
+      "bin",
+      "upgrades",
+      "planet",
+      "adminprv"
+    ]
+  }
+]

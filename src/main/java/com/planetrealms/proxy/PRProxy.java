@@ -45,6 +45,8 @@ import com.planetrealms.proxy.PRConfig.MongoDB;
 import com.planetrealms.proxy.PRConfig.RabbitMQ;
 import com.planetrealms.proxy.config.ConfigPropertyClass;
 import com.planetrealms.proxy.logger.DebugLoggerFactory;
+import com.planetrealms.proxy.cmd.AllowedCommandsManager;
+import com.planetrealms.proxy.cmd.CommandForwardsManager;
 import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
 import com.planetrealms.proxy.server.downstream.GameServerPingManager;
@@ -96,6 +98,8 @@ public class PRProxy implements PRProtocolPlatform {
     private Datastore mongoDatastore;
     private PRProxyPlayerManager proxyPlayerManager;
     private ProxyTradeManager proxyTradeManager;
+    private CommandForwardsManager commandForwardsManager;
+    private AllowedCommandsManager allowedCommandsManager;
 
     @Inject
     public PRProxy(ProxyServer server, @DataDirectory Path dataDir, Logger logger) {
@@ -169,6 +173,10 @@ public class PRProxy implements PRProtocolPlatform {
         // FIXME WRITE PROPER BOT TESTS FOR THIS AND ALSO FALLBACK AND EVERYTHING POSSIBLE REALLY
         this.playerConnectionQueueManager = new PlayerConnectionQueueManager(this.server);
         this.proxyTradeManager = new ProxyTradeManager();
+        this.commandForwardsManager = new CommandForwardsManager(this, this.dataSavingManager, this.gson);
+        this.commandForwardsManager.loadAction(true);
+        this.allowedCommandsManager = new AllowedCommandsManager(this, this.dataSavingManager, this.gson, this.commandForwardsManager);
+        this.allowedCommandsManager.loadAction(true);
     }
 
     @Subscribe
