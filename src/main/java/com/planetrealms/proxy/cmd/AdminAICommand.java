@@ -9,6 +9,7 @@ import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerStatus;
 import com.velocitypowered.api.command.CommandSource;
 import dev.jorel.commandapi.arguments.LiteralArgument;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -44,7 +45,8 @@ public class AdminAICommand extends VelocityUsageCommandTree {
         }
 
         sender.sendMessage(ColorUtils.color(
-                "<gray>Collecting AI chat usage from <yellow>" + servers.size() + "<gray> backend server(s)..."
+                "<gray>Collecting AI chat usage from <yellow><servers><gray> backend server(s)...",
+                Placeholder.parsed("servers", String.valueOf(servers.size()))
         ));
 
         final List<CompletableFuture<ServerUsageResult>> requests = servers.stream()
@@ -118,33 +120,50 @@ public class AdminAICommand extends VelocityUsageCommandTree {
                 ? 0D
                 : cachedInputTokens * 100D / inputTokens;
 
-        final List<String> lines = new ArrayList<>();
-        lines.add("<gold><b>AI Chat Usage</b>");
-        lines.add("<gray>Backend responses: <white>" + successful.size() + "/" + results.size());
-        lines.add("<gray>AI requests: <white>" + format(aiRequests));
-        lines.add("<gray>Completed requests: <white>" + format(completedRequests));
-        lines.add("<gray>Local filter matches: <white>" + format(localMatches));
-        lines.add("<gray>AI violations: <white>" + format(aiViolations));
-        lines.add("<gray>API errors: <white>" + format(apiErrors));
-        lines.add("<gray>Input tokens: <white>" + format(inputTokens));
-        lines.add("<gray>Cached input tokens: <white>" + format(cachedInputTokens)
-                + " <dark_gray>(" + String.format(Locale.US, "%.1f", cachePercentage) + "%)");
-        lines.add("<gray>Output tokens: <white>" + format(outputTokens));
-        lines.add("<gray>Average AI latency: <white>" + format(averageLatencyMillis) + "ms");
-        lines.add("<gray>Learned filters: <white>" + format(maxLearnedFilters));
+        final List<String> lines = new ArrayList<>(List.of(
+                "<gold><b>AI Chat Usage</b>",
+                "<gray>Backend responses: <white><responses>/<servers>",
+                "<gray>AI requests: <white><ai_requests>",
+                "<gray>Completed requests: <white><completed_requests>",
+                "<gray>Local filter matches: <white><local_matches>",
+                "<gray>AI violations: <white><ai_violations>",
+                "<gray>API errors: <white><api_errors>",
+                "<gray>Input tokens: <white><input_tokens>",
+                "<gray>Cached input tokens: <white><cached_input_tokens> <dark_gray>(<cache_percentage>%)",
+                "<gray>Output tokens: <white><output_tokens>",
+                "<gray>Average AI latency: <white><average_latency>ms",
+                "<gray>Learned filters: <white><learned_filters>"
+        ));
 
         if (minLearnedFilters != maxLearnedFilters)
-            lines.add("<yellow>Learned filter caches differ between servers: "
-                    + minLearnedFilters + "-" + maxLearnedFilters);
+            lines.add("<yellow>Learned filter caches differ between servers: <min_filters>-<max_filters>");
 
         final List<String> failedServers = results.stream()
                 .filter(result -> result.usage() == null)
                 .map(ServerUsageResult::serverId)
                 .toList();
         if (!failedServers.isEmpty())
-            lines.add("<yellow>No usage response from: " + String.join(", ", failedServers));
+            lines.add("<yellow>No usage response from: <failed_servers>");
 
-        lines.forEach(line -> sender.sendMessage(ColorUtils.color(line)));
+        ColorUtils.color(
+                lines,
+                Placeholder.parsed("responses", String.valueOf(successful.size())),
+                Placeholder.parsed("servers", String.valueOf(results.size())),
+                Placeholder.parsed("ai_requests", format(aiRequests)),
+                Placeholder.parsed("completed_requests", format(completedRequests)),
+                Placeholder.parsed("local_matches", format(localMatches)),
+                Placeholder.parsed("ai_violations", format(aiViolations)),
+                Placeholder.parsed("api_errors", format(apiErrors)),
+                Placeholder.parsed("input_tokens", format(inputTokens)),
+                Placeholder.parsed("cached_input_tokens", format(cachedInputTokens)),
+                Placeholder.parsed("cache_percentage", String.format(Locale.US, "%.1f", cachePercentage)),
+                Placeholder.parsed("output_tokens", format(outputTokens)),
+                Placeholder.parsed("average_latency", format(averageLatencyMillis)),
+                Placeholder.parsed("learned_filters", format(maxLearnedFilters)),
+                Placeholder.parsed("min_filters", format(minLearnedFilters)),
+                Placeholder.parsed("max_filters", format(maxLearnedFilters)),
+                Placeholder.parsed("failed_servers", String.join(", ", failedServers))
+        ).forEach(sender::sendMessage);
     }
 
     private static @NotNull String format(final long value) {
