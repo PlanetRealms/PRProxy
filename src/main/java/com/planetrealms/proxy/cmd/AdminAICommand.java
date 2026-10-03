@@ -9,6 +9,9 @@ import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerStatus;
 import com.velocitypowered.api.command.CommandSource;
 import dev.jorel.commandapi.arguments.LiteralArgument;
+import dev.jorel.commandapi.executors.CommandArguments;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.jetbrains.annotations.NotNull;
 
@@ -27,14 +30,14 @@ public class AdminAICommand extends VelocityUsageCommandTree {
         super("adminai");
 
         this.withPermission("pr.admin.command.adminai")
-                .then(new LiteralArgument("chat")
-                        .then(new LiteralArgument("usage")
-                                .executes((sender, args) -> this.showChatUsage(sender))
-                        )
+                .thenNested(
+                        new LiteralArgument("chat"),
+                        new LiteralArgument("usage")
+                                .executes(this::showChatUsage)
                 );
     }
 
-    private void showChatUsage(@NotNull final CommandSource sender) {
+    private void showChatUsage(CommandSource sender, CommandArguments args) {
         final List<GameServer> servers = INSTANCE.getGameServerManager().getValues().stream()
                 .filter(server -> server.getServerStatus() == GameServerStatus.AVAILABLE)
                 .toList();
@@ -145,25 +148,28 @@ public class AdminAICommand extends VelocityUsageCommandTree {
         if (!failedServers.isEmpty())
             lines.add("<yellow>No usage response from: <failed_servers>");
 
-        ColorUtils.color(
-                lines,
-                Placeholder.parsed("responses", String.valueOf(successful.size())),
-                Placeholder.parsed("servers", String.valueOf(results.size())),
-                Placeholder.parsed("ai_requests", format(aiRequests)),
-                Placeholder.parsed("completed_requests", format(completedRequests)),
-                Placeholder.parsed("local_matches", format(localMatches)),
-                Placeholder.parsed("ai_violations", format(aiViolations)),
-                Placeholder.parsed("api_errors", format(apiErrors)),
-                Placeholder.parsed("input_tokens", format(inputTokens)),
-                Placeholder.parsed("cached_input_tokens", format(cachedInputTokens)),
-                Placeholder.parsed("cache_percentage", String.format(Locale.US, "%.1f", cachePercentage)),
-                Placeholder.parsed("output_tokens", format(outputTokens)),
-                Placeholder.parsed("average_latency", format(averageLatencyMillis)),
-                Placeholder.parsed("learned_filters", format(maxLearnedFilters)),
-                Placeholder.parsed("min_filters", format(minLearnedFilters)),
-                Placeholder.parsed("max_filters", format(maxLearnedFilters)),
-                Placeholder.parsed("failed_servers", String.join(", ", failedServers))
-        ).forEach(sender::sendMessage);
+        sender.sendMessage(Component.join(
+                JoinConfiguration.newlines(),
+                ColorUtils.color(
+                        lines,
+                        Placeholder.parsed("responses", String.valueOf(successful.size())),
+                        Placeholder.parsed("servers", String.valueOf(results.size())),
+                        Placeholder.parsed("ai_requests", format(aiRequests)),
+                        Placeholder.parsed("completed_requests", format(completedRequests)),
+                        Placeholder.parsed("local_matches", format(localMatches)),
+                        Placeholder.parsed("ai_violations", format(aiViolations)),
+                        Placeholder.parsed("api_errors", format(apiErrors)),
+                        Placeholder.parsed("input_tokens", format(inputTokens)),
+                        Placeholder.parsed("cached_input_tokens", format(cachedInputTokens)),
+                        Placeholder.parsed("cache_percentage", String.format(Locale.US, "%.1f", cachePercentage)),
+                        Placeholder.parsed("output_tokens", format(outputTokens)),
+                        Placeholder.parsed("average_latency", format(averageLatencyMillis)),
+                        Placeholder.parsed("learned_filters", format(maxLearnedFilters)),
+                        Placeholder.parsed("min_filters", format(minLearnedFilters)),
+                        Placeholder.parsed("max_filters", format(maxLearnedFilters)),
+                        Placeholder.parsed("failed_servers", String.join(", ", failedServers))
+                )
+        ));
     }
 
     private static @NotNull String format(final long value) {
