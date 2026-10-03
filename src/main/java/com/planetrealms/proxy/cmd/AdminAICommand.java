@@ -7,20 +7,20 @@ import com.planetrealms.protocol.event.ai.DownstreamAiChatUsageRequestEvent;
 import com.planetrealms.proxy.ProtocolEventBusType;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerStatus;
+import com.velocitypowered.api.command.CommandSource;
 import dev.jorel.commandapi.arguments.LiteralArgument;
 import org.jetbrains.annotations.NotNull;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 @PRCommand
 public class AdminAICommand extends VelocityUsageCommandTree {
-    private static final NumberFormat NUMBER_FORMAT = NumberFormat.getIntegerInstance(Locale.US);
 
     public AdminAICommand() {
         super("adminai");
@@ -33,7 +33,7 @@ public class AdminAICommand extends VelocityUsageCommandTree {
                 );
     }
 
-    private void showChatUsage(@NotNull final com.velocitypowered.api.command.CommandSource sender) {
+    private void showChatUsage(@NotNull final CommandSource sender) {
         final List<GameServer> servers = INSTANCE.getGameServerManager().getValues().stream()
                 .filter(server -> server.getServerStatus() == GameServerStatus.AVAILABLE)
                 .toList();
@@ -69,7 +69,7 @@ public class AdminAICommand extends VelocityUsageCommandTree {
     }
 
     private void sendUsage(
-            @NotNull final com.velocitypowered.api.command.CommandSource sender,
+            @NotNull final CommandSource sender,
             @NotNull final List<@NotNull CompletableFuture<ServerUsageResult>> requests
     ) {
         final List<ServerUsageResult> results = requests.stream()
@@ -77,7 +77,7 @@ public class AdminAICommand extends VelocityUsageCommandTree {
                 .toList();
         final List<ProtocolAiChatUsageData> successful = results.stream()
                 .map(ServerUsageResult::usage)
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .toList();
 
         if (successful.isEmpty()) {
@@ -117,7 +117,6 @@ public class AdminAICommand extends VelocityUsageCommandTree {
         final double cachePercentage = inputTokens == 0
                 ? 0D
                 : cachedInputTokens * 100D / inputTokens;
-        final int failedServers = results.size() - successful.size();
 
         final List<String> lines = new ArrayList<>();
         lines.add("<gold><b>AI Chat Usage</b>");
@@ -138,14 +137,18 @@ public class AdminAICommand extends VelocityUsageCommandTree {
             lines.add("<yellow>Learned filter caches differ between servers: "
                     + minLearnedFilters + "-" + maxLearnedFilters);
 
-        if (failedServers > 0)
-            lines.add("<yellow>" + failedServers + " backend server(s) did not return usage data.");
+        final List<String> failedServers = results.stream()
+                .filter(result -> result.usage() == null)
+                .map(ServerUsageResult::serverId)
+                .toList();
+        if (!failedServers.isEmpty())
+            lines.add("<yellow>No usage response from: " + String.join(", ", failedServers));
 
         lines.forEach(line -> sender.sendMessage(ColorUtils.color(line)));
     }
 
     private static @NotNull String format(final long value) {
-        return NUMBER_FORMAT.format(value);
+        return String.format(Locale.US, "%,d", value);
     }
 
     private record ServerUsageResult(
