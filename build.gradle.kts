@@ -6,7 +6,7 @@ plugins {
     eclipse
     id("io.freefair.lombok") version "9.5.0"
     id("org.jetbrains.gradle.plugin.idea-ext") version "1.4.1"
-    id("com.gradleup.shadow") version "8.3.5"
+    id("com.gradleup.shadow") version "9.6.0"
 }
 
 group = "com.planetrealms"
@@ -31,9 +31,9 @@ dependencies {
 
     compileOnly("net.luckperms:api:5.5")
 
-    testImplementation(platform("org.junit:junit-bom:5.10.0"))
+    testImplementation(platform("org.junit:junit-bom:5.12.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
-    testImplementation("org.mockito:mockito-core:5.11.0")
+    testImplementation("org.mockito:mockito-core:5.16.0")
 }
 
 tasks.test {

@@ -15,7 +15,7 @@ public class AllowedCommandsManager extends SavingDataListManager<AllowedCommand
 
     private final CommandForwardsManager forwardsManager;
 
-    public AllowedCommandsManager(@NotNull PRProxy plugin, @NotNull DataSavingManager dataSavingManager, @NotNull Gson gson, @NotNull CommandForwardsManager forwardsManager) {
+    public AllowedCommandsManager(@NotNull final PRProxy plugin, @NotNull final DataSavingManager dataSavingManager, @NotNull final Gson gson, @NotNull final CommandForwardsManager forwardsManager) {
         super(
                 plugin.getFileLoader(),
                 dataSavingManager,
@@ -29,16 +29,15 @@ public class AllowedCommandsManager extends SavingDataListManager<AllowedCommand
     }
 
     @Override
-    public boolean loadAction(boolean createDefault) {
+    public boolean loadAction(final boolean createDefault) {
         final boolean load = super.loadAction(createDefault);
         if (load && this.getList() != null) {
-            for (AllowedCommandsGroup group : this.getList()) {
-                if (group.isAdmin() && group.getCommands() != null && !group.getCommands().isEmpty()) {
+            for (final AllowedCommandsGroup group : this.getList()) {
+                if (group.isAdmin() && group.getCommands() != null && !group.getCommands().isEmpty())
                     PRProxy.DEBUG_LOGGER.warn(
                             "AllowedCommandsGroup with permission '" + group.getPermission()
                                     + "' has admin set to true, but also has commands defined. Admin groups should not have commands specified!"
                     );
-                }
             }
         }
         return load;
@@ -51,60 +50,53 @@ public class AllowedCommandsManager extends SavingDataListManager<AllowedCommand
      * @param fullCommandLine The command line or command name (e.g., "skills" or "planet skills")
      * @return true if the command is allowed, false otherwise.
      */
-    public boolean isCommandAllowed(@NotNull PermissionSubject subject, @NotNull String fullCommandLine) {
-        if (this.getList() == null || this.getList().isEmpty()) {
+    public boolean isCommandAllowed(@NotNull final PermissionSubject subject, @NotNull final String fullCommandLine) {
+        if (this.getList() == null || this.getList().isEmpty())
             return true;
-        }
 
         // Clean up command string: remove leading slash if present and get root command / arguments
         String cleanCommand = fullCommandLine.trim();
-        if (cleanCommand.startsWith("/")) {
+        if (cleanCommand.startsWith("/"))
             cleanCommand = cleanCommand.substring(1).trim();
-        }
-        if (cleanCommand.isEmpty()) {
-            return true;
-        }
 
-        String[] parts = cleanCommand.split("\\s+");
-        String rootCommand = parts[0].toLowerCase();
+        if (cleanCommand.isEmpty())
+            return true;
+
+        final String[] parts = cleanCommand.split("\\s+");
+        final String rootCommand = parts[0].toLowerCase();
 
         // If the command is a forwarded alias (e.g., "skills" -> "planet skills"), check target command too
-        String forwardTarget = forwardsManager != null ? forwardsManager.getForwardTarget(rootCommand) : null;
-        String forwardRoot = forwardTarget != null ? forwardTarget.split("\\s+")[0].toLowerCase() : null;
-        String aliasForTarget = forwardsManager != null ? forwardsManager.getAliasForTarget(cleanCommand) : null;
+        final String forwardTarget = forwardsManager != null ? forwardsManager.getForwardTarget(rootCommand) : null;
+        final String forwardRoot = forwardTarget != null ? forwardTarget.split("\\s+")[0].toLowerCase() : null;
+        final String aliasForTarget = forwardsManager != null ? forwardsManager.getAliasForTarget(cleanCommand) : null;
 
         boolean hasAnyAdminGroup = false;
-        Set<String> allowedCommands = new HashSet<>();
+        final Set<String> allowedCommands = new HashSet<>();
 
-        for (AllowedCommandsGroup group : this.getList()) {
+        for (final AllowedCommandsGroup group : this.getList()) {
             if (group.getPermission() != null && subject.hasPermission(group.getPermission())) {
                 if (group.isAdmin()) {
                     hasAnyAdminGroup = true;
                     break;
                 }
                 if (group.getCommands() != null) {
-                    for (String cmd : group.getCommands()) {
+                    for (final String cmd : group.getCommands())
                         allowedCommands.add(cmd.toLowerCase());
-                    }
                 }
             }
         }
 
-        if (hasAnyAdminGroup) {
+        if (hasAnyAdminGroup)
             return true;
-        }
 
-        if (allowedCommands.contains(rootCommand)) {
+        if (allowedCommands.contains(rootCommand))
             return true;
-        }
 
-        if (forwardRoot != null && allowedCommands.contains(forwardRoot)) {
+        if (forwardRoot != null && allowedCommands.contains(forwardRoot))
             return true;
-        }
 
-        if (aliasForTarget != null && allowedCommands.contains(aliasForTarget)) {
+        if (aliasForTarget != null && allowedCommands.contains(aliasForTarget))
             return true;
-        }
 
         return false;
     }
