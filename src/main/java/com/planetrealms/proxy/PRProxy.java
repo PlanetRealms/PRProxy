@@ -166,7 +166,6 @@ public class PRProxy implements PRProtocolPlatform {
         this.playerConnectionRouter = new PlayerConnectionRouter(this.gameServerManager);
         this.proxyPlanetManager = new ProxyPlanetManager();
         this.gameServerPingManager = new GameServerPingManager(this.gameServerManager);
-        // FIXME WRITE PROPER BOT TESTS FOR THIS AND ALSO FALLBACK AND EVERYTHING POSSIBLE REALLY
         this.playerConnectionQueueManager = new PlayerConnectionQueueManager(this.server);
         this.proxyTradeManager = new ProxyTradeManager();
     }
