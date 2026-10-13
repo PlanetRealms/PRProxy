@@ -1,12 +1,4 @@
 {
-  "unexpected-error": {
-    "sound": "minecraft:entity.item.break",
-    "volume": 0.8,
-    "pitch": 0.7
-  },
-  "command-incorrect-usage": {
-    "sound": "minecraft:entity.villager.no",
-    "volume": 0.6,
-    "pitch": 1.0
-  }
+  "unexpected-error": {"sound": "minecraft:entity.item.break", "volume": 0.8, "pitch": 0.7},
+  "command-incorrect-usage": {"sound": "minecraft:entity.villager.no", "volume": 0.6, "pitch": 1.0}
 }
