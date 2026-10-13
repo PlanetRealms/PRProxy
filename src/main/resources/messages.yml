@@ -1,5 +1,2 @@
 unexpected-error: "<red>(!) An unexpected error occurred! Please try again later or create a support ticket in our Discord if this problem persists. (Timestamp: <click:copy_to_clipboard:'<timestamp>'><hover:show_text:'<green>Click to copy timestamp to clipboard<newline><red>This timestamp is useful for debugging purposes'>[<green><timestamp></green>]</hover></click>)"
 command-incorrect-usage: "<red>Incorrect command usage! Please use <yellow>/<usage><red>."
-
-queue-title: "<white>ɪɴ ǫᴜᴇᴜᴇ"
-queue-subtitle: "<dark_gray>Position: <#E7BE67><bold>#<pos></bold></#E7BE67>"
