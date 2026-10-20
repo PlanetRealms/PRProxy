@@ -23,6 +23,10 @@ rabbitmq:
   events-exchange:
     SKYBLOCK: planetrealms.proxy.events
 
+loki:
+  # Remove/Comment this out to remove loki logging
+  push-url: http://localhost:3100/loki/api/v1/push
+
 balancing:
   planet:
     # Used when the player does not already have an active planet server.
