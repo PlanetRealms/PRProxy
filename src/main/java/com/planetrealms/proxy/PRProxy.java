@@ -105,21 +105,23 @@ public class PRProxy implements PRProtocolPlatform {
         this.dataDir = dataDir;
         this.logger = logger;
         this.serverId = PRProtocol.PROXY_SERVER_ID;
+        
+        INSTANCE = this;
+        COMMONS = PRCommons.init(new PRCommons(Runnable::run));
 
         this.registeredConfigs = PRAnnotationsReflection.registerConfigs(this.getClass().getClassLoader(), ConfigPropertyClass.class, this.getClass().getPackageName());
-        
+
         final LokiLogSink lokiLogSink = PRConfig.Loki.PUSH_URL.get() != null
                 ? new LokiLogSink(URI.create(PRConfig.Loki.PUSH_URL.get()), serverId, "PRProxy")
                 : null;
         DEBUG_LOGGER = DebugLoggerFactory.create(logger, server, "PRProxy", DebugLevel.INFO, lokiLogSink);
 
-        INSTANCE = this;
-        COMMONS = PRCommons.init(new PRCommons(Runnable::run));
         PROTOCOL = PRProtocol.init(new PRProtocol(
                 DEBUG_LOGGER,
                 serverId,
                 ProtocolServerType.PROXY
         ));
+        
         CommandAPI.onLoad(new CommandAPIVelocityConfig(server, this));
     }
 
