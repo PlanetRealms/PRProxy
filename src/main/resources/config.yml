@@ -25,7 +25,7 @@ rabbitmq:
 
 loki:
   # Remove/Comment this out to remove loki logging
-  push-url: http://localhost:3100/loki/api/v1/push
+  push-url: http://loki:3100/loki/api/v1/push
 
 balancing:
   planet:
