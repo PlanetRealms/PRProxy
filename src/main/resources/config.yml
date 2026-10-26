@@ -124,10 +124,14 @@ announcements:
   # Seconds between announcements (including before the first one).
   interval-seconds: 300
   # The entries play in order, one per interval, then repeat from the beginning.
-  # MiniMessage formatting is supported. A sound is optional and references a
-  # sound key in sounds.json. Leave the list empty to disable announcements.
+  # MiniMessage formatting is supported. Define an optional sound directly on
+  # the announcement; volume and pitch default to 1.0 when omitted.
+  # A message, sound, or both can be configured. Leave [] to disable.
   # Example entries (replace [] with these to enable):
   #   - message: "<gold>Join our Discord for news and updates!"
-  #     sound: "announcement"
+  #     sound:
+  #       id: "minecraft:block.note_block.pling"
+  #       volume: 0.6
+  #       pitch: 1.0
   #   - message: "<aqua>Check out our store for cosmetics."
   entries: []

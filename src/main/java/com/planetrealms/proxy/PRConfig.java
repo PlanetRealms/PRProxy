@@ -6,7 +6,7 @@ import io.leangen.geantyref.TypeToken;
 import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.util.List;
-import java.util.Map;
+import java.util.ArrayList;
 
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
@@ -26,17 +26,25 @@ public class PRConfig extends ConfigPropertyClass {
 
     public static class Announcements {
         public static final ConfigProperty<Integer> INTERVAL_SECONDS = new ConfigProperty<>(Integer.class, "announcements", "interval-seconds");
-        public static final ConfigProperty<List<Map<String, String>>> ENTRIES = new ConfigProperty<>(
+        public static final ConfigProperty<List<Entry>> ENTRIES = new ConfigProperty<>(
                 new String[]{"announcements", "entries"},
                 node -> {
-                    try {
-                        return node.get(new TypeToken<List<Map<String, String>>>() {
-                        });
-                    } catch (SerializationException e) {
-                        throw new RuntimeException(e);
+                    final List<Entry> entries = new ArrayList<>();
+                    for (var entry : node.childrenList()) {
+                        final var sound = entry.node("sound");
+                        entries.add(new Entry(
+                                entry.node("message").getString(),
+                                sound.node("id").getString(),
+                                sound.node("volume").getFloat(1.0f),
+                                sound.node("pitch").getFloat(1.0f)
+                        ));
                     }
+                    return List.copyOf(entries);
                 }
         );
+
+        public record Entry(String message, String soundId, float volume, float pitch) {
+        }
     }
 
     public static class Test {

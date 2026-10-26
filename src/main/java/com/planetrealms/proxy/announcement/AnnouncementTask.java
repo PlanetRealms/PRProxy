@@ -2,6 +2,7 @@ package com.planetrealms.proxy.announcement;
 
 import com.planetrealms.commons.utils.ColorUtils;
 import com.planetrealms.protocol.sound.PRSound;
+import net.kyori.adventure.key.Key;
 import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.PRProxy;
 import com.velocitypowered.api.proxy.Player;
@@ -13,7 +14,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -38,7 +38,7 @@ public class AnnouncementTask {
     public void start() {
         this.cancelTask();
 
-        final List<Map<String, String>> entries = PRConfig.Announcements.ENTRIES.get();
+        final List<PRConfig.Announcements.Entry> entries = PRConfig.Announcements.ENTRIES.get();
         if (entries == null || entries.isEmpty())
             return;
 
@@ -50,13 +50,10 @@ public class AnnouncementTask {
 
         final List<Announcement> announcements = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
-            final Map<String, String> entry = entries.get(i);
-            if (entry == null)
-                continue;
-
-            final String text = entry.get("message");
-            final String soundKey = entry.get("sound");
-            if ((text == null || text.isBlank()) && (soundKey == null || soundKey.isBlank()))
+            final PRConfig.Announcements.Entry entry = entries.get(i);
+            final String text = entry.message();
+            final String soundId = entry.soundId();
+            if ((text == null || text.isBlank()) && (soundId == null || soundId.isBlank()))
                 continue;
 
             Component message = null;
@@ -70,11 +67,15 @@ public class AnnouncementTask {
             }
 
             PRSound sound = null;
-            if (soundKey != null && !soundKey.isBlank()) {
+            if (soundId != null && !soundId.isBlank()) {
                 try {
-                    sound = plugin.getSounds().get(soundKey);
-                } catch (RuntimeException e) {
-                    plugin.getLogger().warn("Unknown sound '{}' in announcement entry {}; playing without sound.", soundKey, i + 1);
+                    if (!Float.isFinite(entry.volume()) || entry.volume() < 0
+                            || !Float.isFinite(entry.pitch()) || entry.pitch() <= 0)
+                        throw new IllegalArgumentException("Volume must be non-negative and pitch must be positive");
+
+                    sound = new PRSound(Key.key(soundId), entry.volume(), entry.pitch());
+                } catch (IllegalArgumentException e) {
+                    plugin.getLogger().warn("Invalid sound in announcement entry {}; playing without sound.", i + 1, e);
                 }
             }
 
