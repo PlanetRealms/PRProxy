@@ -2,11 +2,11 @@ package com.planetrealms.proxy.announcement;
 
 import com.planetrealms.commons.utils.ColorUtils;
 import com.planetrealms.protocol.sound.PRSound;
-import net.kyori.adventure.key.Key;
 import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.PRProxy;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.scheduler.ScheduledTask;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -78,6 +78,9 @@ public class AnnouncementTask {
                     plugin.getLogger().warn("Invalid sound in announcement entry {}; playing without sound.", i + 1, e);
                 }
             }
+
+            if (message == null && sound == null)
+                continue;
 
             announcements.add(new Announcement(message, sound));
         }

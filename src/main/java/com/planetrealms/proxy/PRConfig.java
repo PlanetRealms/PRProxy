@@ -5,8 +5,8 @@ import com.planetrealms.proxy.config.ConfigPropertyClass;
 import io.leangen.geantyref.TypeToken;
 import org.spongepowered.configurate.serialize.SerializationException;
 
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
