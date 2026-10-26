@@ -118,3 +118,16 @@ keep-alive:
   timeout: 5000
   # Interval, in milliseconds, between keep-alive messages.
   interval: 10000
+
+# Periodic chat announcements, sent to all players connected to this proxy.
+announcements:
+  # Seconds between announcements (including before the first one).
+  interval-seconds: 300
+  # The entries play in order, one per interval, then repeat from the beginning.
+  # MiniMessage formatting is supported. A sound is optional and references a
+  # sound key in sounds.json. Leave the list empty to disable announcements.
+  # Example entries (replace [] with these to enable):
+  #   - message: "<gold>Join our Discord for news and updates!"
+  #     sound: "announcement"
+  #   - message: "<aqua>Check out our store for cosmetics."
+  entries: []
