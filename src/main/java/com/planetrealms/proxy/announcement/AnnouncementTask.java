@@ -69,7 +69,8 @@ public class AnnouncementTask {
             if (soundId != null && !soundId.isBlank()) {
                 try {
                     if (!Float.isFinite(entry.volume()) || entry.volume() < 0
-                            || !Float.isFinite(entry.pitch()) || entry.pitch() <= 0)
+                            || !Float.isFinite(entry.pitch()) || entry.pitch() <= 0
+                    )
                         throw new IllegalArgumentException("Volume must be non-negative and pitch must be positive");
 
                     sound = new PRSound(Key.key(soundId), entry.volume(), entry.pitch());
