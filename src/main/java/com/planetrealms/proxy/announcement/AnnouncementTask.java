@@ -1,11 +1,10 @@
 package com.planetrealms.proxy.announcement;
 
 import com.planetrealms.proxy.PRProxy;
-import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.scheduler.ScheduledTask;
+import net.kyori.adventure.audience.Audience;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -43,19 +42,14 @@ public class AnnouncementTask {
         final AtomicInteger nextIndex = new AtomicInteger();
         this.task = plugin.getServer().getScheduler()
                 .buildTask(plugin, () -> {
-                    final Collection<Player> players = plugin.getServer().getAllPlayers();
-                    if (players.isEmpty())
-                        return;
-
+                    final Audience audience = Audience.audience(plugin.getServer().getAllPlayers());
                     final AnnouncementsConfig.Announcement announcement = entries.get(
                             nextIndex.getAndUpdate(index -> (index + 1) % entries.size())
                     );
-                    for (Player player : players) {
-                        if (announcement.message() != null)
-                            player.sendMessage(announcement.message());
-                        if (announcement.sound() != null)
-                            announcement.sound().play(player);
-                    }
+                    if (announcement.message() != null)
+                        audience.sendMessage(announcement.message());
+                    if (announcement.sound() != null)
+                        announcement.sound().play(audience);
                 })
                 .delay(intervalSeconds, TimeUnit.SECONDS)
                 .repeat(intervalSeconds, TimeUnit.SECONDS)
