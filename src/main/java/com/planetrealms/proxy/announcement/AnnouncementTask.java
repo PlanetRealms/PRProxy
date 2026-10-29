@@ -2,7 +2,6 @@ package com.planetrealms.proxy.announcement;
 
 import com.planetrealms.commons.utils.ColorUtils;
 import com.planetrealms.protocol.sound.PRSound;
-import com.planetrealms.proxy.announcement.AnnouncementsConfig;
 import com.planetrealms.proxy.PRProxy;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.scheduler.ScheduledTask;
