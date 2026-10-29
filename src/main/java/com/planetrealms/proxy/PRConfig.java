@@ -5,8 +5,7 @@ import com.planetrealms.proxy.config.ConfigPropertyClass;
 import io.leangen.geantyref.TypeToken;
 import org.spongepowered.configurate.serialize.SerializationException;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Map;
 
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
@@ -23,29 +22,6 @@ public class PRConfig extends ConfigPropertyClass {
 
     public static final ConfigProperty<String> QUEUE_SERVER = new ConfigProperty<>(String.class, "queue-server");
     public static final ConfigProperty<String> AUTH_SERVER = new ConfigProperty<>(String.class, "auth-server");
-
-    public static class Announcements {
-        public static final ConfigProperty<Integer> INTERVAL_SECONDS = new ConfigProperty<>(Integer.class, "announcements", "interval-seconds");
-        public static final ConfigProperty<List<Entry>> ENTRIES = new ConfigProperty<>(
-                new String[]{"announcements", "entries"},
-                node -> {
-                    final List<Entry> entries = new ArrayList<>();
-                    for (var entry : node.childrenList()) {
-                        final var sound = entry.node("sound");
-                        entries.add(new Entry(
-                                entry.node("message").getString(),
-                                sound.node("id").getString(),
-                                sound.node("volume").getFloat(1.0f),
-                                sound.node("pitch").getFloat(1.0f)
-                        ));
-                    }
-                    return List.copyOf(entries);
-                }
-        );
-
-        public record Entry(String message, String soundId, float volume, float pitch) {
-        }
-    }
 
     public static class Test {
         public static final ConfigProperty<Boolean> ENABLED = new ConfigProperty<>(Boolean.class, "test", "enabled");

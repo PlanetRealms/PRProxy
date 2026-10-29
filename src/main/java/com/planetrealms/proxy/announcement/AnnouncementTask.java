@@ -2,7 +2,7 @@ package com.planetrealms.proxy.announcement;
 
 import com.planetrealms.commons.utils.ColorUtils;
 import com.planetrealms.protocol.sound.PRSound;
-import com.planetrealms.proxy.PRConfig;
+import com.planetrealms.proxy.announcement.AnnouncementsConfig;
 import com.planetrealms.proxy.PRProxy;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.scheduler.ScheduledTask;
@@ -22,13 +22,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class AnnouncementTask {
     private final PRProxy plugin;
-    private final PRConfig config;
+    private final AnnouncementsConfig config;
     private final Runnable reloadCallback = this::start;
     private ScheduledTask task;
 
     public AnnouncementTask(@NotNull PRProxy plugin) {
         this.plugin = plugin;
-        this.config = (PRConfig) plugin.getRegisteredConfigs().get(PRConfig.class);
+        this.config = (AnnouncementsConfig) plugin.getRegisteredConfigs().get(AnnouncementsConfig.class);
         this.config.onReload(reloadCallback);
     }
 
@@ -38,11 +38,11 @@ public class AnnouncementTask {
     public void start() {
         this.cancelTask();
 
-        final List<PRConfig.Announcements.Entry> entries = PRConfig.Announcements.ENTRIES.get();
+        final List<AnnouncementsConfig.Entry> entries = AnnouncementsConfig.ENTRIES.get();
         if (entries == null || entries.isEmpty())
             return;
 
-        final int intervalSeconds = PRConfig.Announcements.INTERVAL_SECONDS.get();
+        final int intervalSeconds = AnnouncementsConfig.INTERVAL_SECONDS.get();
         if (intervalSeconds <= 0) {
             plugin.getLogger().warn("Announcement interval must be greater than zero; announcements are disabled.");
             return;
@@ -50,7 +50,7 @@ public class AnnouncementTask {
 
         final List<Announcement> announcements = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
-            final PRConfig.Announcements.Entry entry = entries.get(i);
+            final AnnouncementsConfig.Entry entry = entries.get(i);
             final String text = entry.message();
             final String soundId = entry.soundId();
             if ((text == null || text.isBlank()) && (soundId == null || soundId.isBlank()))
