@@ -5,6 +5,7 @@ import com.google.inject.Inject;
 import com.planetrealms.commons.data.DataSavingManager;
 import com.planetrealms.protocol.logging.AudienceDebugLogger;
 import com.planetrealms.protocol.sound.PRSounds;
+import com.planetrealms.proxy.announcement.AnnouncementTask;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.player.connection.queue.PlayerConnectionQueueManager;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
@@ -78,6 +79,7 @@ public class PRProxy implements PRProtocolPlatform {
     private final EventRegistry<ProtocolEvent> localEventRegistry = new SimpleEventRegistry<>(ProtocolEvent.class);
     private final Map<ProtocolEventBusType, ProtocolEventBus> eventBusMap = new EnumMap<>(ProtocolEventBusType.class);
     private PRSounds sounds;
+    private AnnouncementTask announcementTask;
     private ProxyPlanetManager proxyPlanetManager;
     private GameServerManager gameServerManager;
     private GameServerPingManager gameServerPingManager;
@@ -172,6 +174,7 @@ public class PRProxy implements PRProtocolPlatform {
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
+        this.announcementTask.stop();
         this.proxyPlayerManager.saveAction();
 
         try {
@@ -259,6 +262,8 @@ public class PRProxy implements PRProtocolPlatform {
     private void startTasks() {
         this.gameServerPingManager.startTask();
         this.playerConnectionQueueManager.startAll();
+        this.announcementTask = new AnnouncementTask(this);
+        this.announcementTask.start();
     }
 
     @Override

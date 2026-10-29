@@ -1,0 +1,18 @@
+# Periodic chat announcements sent to all players connected to this proxy.
+# One announcement is broadcast each interval, in list order, then the list loops.
+# The first announcement is sent after the initial interval.
+interval-seconds: 300
+
+# MiniMessage formatting is supported. Sound is optional and configured inline.
+# Volume and pitch default to 1.0 when omitted.
+# Entries may contain a message, a sound, or both.
+# Leave the list empty to disable announcements.
+#
+# Example entries (replace [] with these to enable):
+#   - message: "<gold>Join our Discord for news and updates!"
+#     sound:
+#       id: "minecraft:block.note_block.pling"
+#       volume: 0.6
+#       pitch: 1.0
+#   - message: "<aqua>Check out our store for cosmetics."
+entries: []
