@@ -1,7 +1,7 @@
 package com.planetrealms.proxy.cmd;
 
-import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
+import com.planetrealms.commons.data.SavingDataMapManager;
 import com.planetrealms.proxy.PRProxy;
 import com.velocitypowered.api.command.CommandManager;
 import com.velocitypowered.api.command.CommandMeta;
@@ -12,13 +12,7 @@ import com.velocitypowered.api.proxy.Player;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.Reader;
-import java.lang.reflect.Type;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.File;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -26,86 +20,85 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Rewrites configured command aliases before Velocity executes a proxy command or
- * forwards an unknown command to the connected backend.
+ * Maps configurable command aliases to backend commands on the Velocity proxy.
  */
-public final class CommandForwardsManager {
-    private static final Type FORWARDS_TYPE = new TypeToken<Map<String, String>>() {}.getType();
-
+public final class CommandForwardsManager extends SavingDataMapManager<String, String> {
     private final PRProxy plugin;
-    private final Path configPath;
     private final Map<String, CommandMeta> registeredAliases = new HashMap<>();
     private volatile Map<String, String> forwards = Map.of();
 
     public CommandForwardsManager(@NotNull PRProxy plugin) {
+        super(
+                plugin.getFileLoader(),
+                plugin.getDataSavingManager(),
+                plugin.getGson(),
+                new File(plugin.getDataDir().toFile(), "command_forwards.json"),
+                new TypeToken<Map<String, String>>() {}.getType(),
+                false
+        );
         this.plugin = plugin;
-        this.configPath = plugin.getDataDir().resolve("command_forwards.json");
     }
 
-    public synchronized void reload() {
-        final Map<String, String> loaded;
+    @Override
+    public synchronized boolean loadAction(boolean createDefault) {
         try {
-            Files.createDirectories(configPath.getParent());
-            if (Files.notExists(configPath)) {
-                try (InputStream resource = plugin.getClass().getResourceAsStream("/command_forwards.json")) {
-                    if (resource == null)
-                        throw new IOException("Missing bundled command_forwards.json");
-                    Files.copy(resource, configPath);
-                }
-            }
+            if (!super.loadAction(createDefault)) return false;
 
-            try (Reader reader = Files.newBufferedReader(configPath, StandardCharsets.UTF_8)) {
-                loaded = plugin.getGson().fromJson(reader, FORWARDS_TYPE);
-            }
-        } catch (IOException | JsonParseException e) {
-            plugin.getLogger().error("Failed to load command forwards from {}", configPath, e);
-            return; // Keep the previous mappings if the file is invalid.
-        }
-
-        final Map<String, String> configured = new LinkedHashMap<>();
-        if (loaded != null) {
-            for (Map.Entry<String, String> entry : loaded.entrySet()) {
-                final String alias = entry.getKey() == null ? "" : entry.getKey().trim().toLowerCase(Locale.ROOT);
-                final String target = entry.getValue() == null ? "" : entry.getValue().trim();
-
+            final Map<String, String> configured = new LinkedHashMap<>();
+            this.getMap().forEach((key, value) -> {
+                final String alias = key == null ? "" : key.trim().toLowerCase(Locale.ROOT);
+                final String target = value == null ? "" : value.trim();
                 if (!alias.matches("[a-z0-9_:-]+") || target.isBlank() || target.startsWith("/")) {
-                    plugin.getLogger().warn("Ignoring invalid command forward: {} -> {}", entry.getKey(), entry.getValue());
-                    continue;
+                    plugin.getLogger().warn("Ignoring invalid command forward: {} -> {}", key, value);
+                    return;
                 }
                 configured.put(alias, target);
+            });
+
+            final CommandManager commands = plugin.getServer().getCommandManager();
+            for (String oldAlias : new HashSet<>(registeredAliases.keySet())) {
+                if (!configured.containsKey(oldAlias))
+                    commands.unregister(registeredAliases.remove(oldAlias));
             }
-        }
 
-        final CommandManager commands = plugin.getServer().getCommandManager();
-        for (String oldAlias : new HashSet<>(registeredAliases.keySet())) {
-            if (!configured.containsKey(oldAlias))
-                commands.unregister(registeredAliases.remove(oldAlias));
-        }
-
-        final Map<String, String> active = new LinkedHashMap<>();
-        for (Map.Entry<String, String> entry : configured.entrySet()) {
-            final String alias = entry.getKey();
-            if (!registeredAliases.containsKey(alias)) {
-                if (commands.getCommandMeta(alias) != null) {
-                    plugin.getLogger().warn("Cannot forward /{}: already registered by another proxy command", alias);
-                    continue;
-                }
-
-                // Expose aliases in the client's command tree. The player invocation
-                // is intercepted by onCommand and forwarded, never executed here.
-                final CommandMeta meta = commands.metaBuilder(alias).plugin(plugin).build();
-                commands.register(meta, new RawCommand() {
-                    @Override
-                    public void execute(Invocation invocation) {
-                        invocation.source().sendMessage(Component.text("This alias can only be used in game."));
+            final Map<String, String> active = new LinkedHashMap<>();
+            for (Map.Entry<String, String> entry : configured.entrySet()) {
+                final String alias = entry.getKey();
+                if (!registeredAliases.containsKey(alias)) {
+                    if (commands.getCommandMeta(alias) != null) {
+                        plugin.getLogger().warn("Cannot forward /{}: already registered by another proxy command", alias);
+                        continue;
                     }
-                });
-                registeredAliases.put(alias, meta);
-            }
-            active.put(alias, entry.getValue());
-        }
 
-        forwards = Map.copyOf(active);
+                    // Register aliases for command discovery; the event forwards their execution.
+                    final CommandMeta meta = commands.metaBuilder(alias).plugin(plugin).build();
+                    commands.register(meta, new RawCommand() {
+                        @Override
+                        public void execute(Invocation invocation) {
+                            invocation.source().sendMessage(Component.text("This alias can only be used in game."));
+                        }
+                    });
+                    registeredAliases.put(alias, meta);
+                }
+                active.put(alias, entry.getValue());
+            }
+
+            forwards = Map.copyOf(active);
+            return true;
+        } catch (RuntimeException e) {
+            plugin.getLogger().error("Failed to reload command forwards", e);
+            return false;
+        }
+    }
+
+    @Override
+    public synchronized void reload(boolean createDefault) {
+        // SavingDataMapManager clears its map before reloading. Restore it if a
+        // malformed JSON file cannot be loaded, keeping the prior aliases active.
+        final Map<String, String> previous = this.getMap();
+        this.clear();
+        if (!this.loadAction(createDefault))
+            this.set(previous);
     }
 
     @Subscribe
@@ -118,8 +111,6 @@ public final class CommandForwardsManager {
         final String target = forwards.get(alias);
         if (target == null) return;
 
-        // Preserve any additional arguments (including whitespace) instead of
-        // dispatching a second command from the player.
         final String arguments = separator < 0 ? "" : input.substring(separator);
         event.setResult(CommandExecuteEvent.CommandResult.forwardToServer(target + arguments));
     }

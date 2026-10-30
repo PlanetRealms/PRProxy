@@ -173,7 +173,7 @@ public class PRProxy implements PRProtocolPlatform {
         this.playerConnectionQueueManager = new PlayerConnectionQueueManager(this.server);
         this.proxyTradeManager = new ProxyTradeManager();
         this.commandForwardsManager = new CommandForwardsManager(this);
-        this.commandForwardsManager.reload();
+        this.commandForwardsManager.loadAction(true);
         this.server.getEventManager().register(this, this.commandForwardsManager);
     }
 
