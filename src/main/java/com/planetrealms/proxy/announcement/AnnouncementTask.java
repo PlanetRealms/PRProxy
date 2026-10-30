@@ -30,7 +30,7 @@ public class AnnouncementTask {
     public void start() {
         this.cancelTask();
 
-        final List<AnnouncementsConfig.Announcement> entries = AnnouncementsConfig.ENTRIES.get();
+        final List<AnnouncementMessage> entries = AnnouncementsConfig.ENTRIES.get();
         if (entries.isEmpty()) return;
 
         final int intervalSeconds = AnnouncementsConfig.INTERVAL_SECONDS.get();
@@ -43,7 +43,7 @@ public class AnnouncementTask {
         this.task = plugin.getServer().getScheduler()
                 .buildTask(plugin, () -> {
                     final Audience audience = Audience.audience(plugin.getServer().getAllPlayers());
-                    final AnnouncementsConfig.Announcement announcement = entries.get(
+                    final AnnouncementMessage announcement = entries.get(
                             nextIndex.getAndUpdate(index -> (index + 1) % entries.size())
                     );
                     if (announcement.message() != null)

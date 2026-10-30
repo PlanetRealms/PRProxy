@@ -143,6 +143,7 @@ public class PRProxy implements PRProtocolPlatform {
 
         PRAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
 
+        this.loadData();
         this.startTasks();
 
         // request info from running servers
@@ -173,14 +174,11 @@ public class PRProxy implements PRProtocolPlatform {
         this.playerConnectionQueueManager = new PlayerConnectionQueueManager(this.server);
         this.proxyTradeManager = new ProxyTradeManager();
         this.commandForwardsManager = new CommandForwardsManager(this);
-        this.commandForwardsManager.loadAction(true);
-        this.server.getEventManager().register(this, this.commandForwardsManager);
     }
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
         this.announcementTask.stop();
-        this.commandForwardsManager.stop();
         this.proxyPlayerManager.saveAction();
 
         try {
@@ -270,6 +268,10 @@ public class PRProxy implements PRProtocolPlatform {
         this.playerConnectionQueueManager.startAll();
         this.announcementTask = new AnnouncementTask(this);
         this.announcementTask.start();
+    }
+    
+    private void loadData() {
+        this.commandForwardsManager.loadAction(true);
     }
 
     @Override

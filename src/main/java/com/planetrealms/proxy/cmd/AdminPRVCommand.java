@@ -19,7 +19,6 @@ public class AdminPRVCommand extends VelocityUsageCommandTree {
     public AdminPRVCommand() {
         super("adminprv");
 
-
         this.withPermission("pr.admin.command.adminpr")
                 .then(new LiteralArgument("reload")
                         .executes((sender, args) -> {
