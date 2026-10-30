@@ -6,6 +6,7 @@ import com.planetrealms.commons.data.DataSavingManager;
 import com.planetrealms.protocol.logging.AudienceDebugLogger;
 import com.planetrealms.protocol.sound.PRSounds;
 import com.planetrealms.proxy.announcement.AnnouncementTask;
+import com.planetrealms.proxy.cmd.CommandForwardsManager;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.player.connection.queue.PlayerConnectionQueueManager;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
@@ -80,6 +81,7 @@ public class PRProxy implements PRProtocolPlatform {
     private final Map<ProtocolEventBusType, ProtocolEventBus> eventBusMap = new EnumMap<>(ProtocolEventBusType.class);
     private PRSounds sounds;
     private AnnouncementTask announcementTask;
+    private CommandForwardsManager commandForwardsManager;
     private ProxyPlanetManager proxyPlanetManager;
     private GameServerManager gameServerManager;
     private GameServerPingManager gameServerPingManager;
@@ -170,11 +172,15 @@ public class PRProxy implements PRProtocolPlatform {
         this.gameServerPingManager = new GameServerPingManager(this.gameServerManager);
         this.playerConnectionQueueManager = new PlayerConnectionQueueManager(this.server);
         this.proxyTradeManager = new ProxyTradeManager();
+        this.commandForwardsManager = new CommandForwardsManager(this);
+        this.commandForwardsManager.reload();
+        this.server.getEventManager().register(this, this.commandForwardsManager);
     }
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
         this.announcementTask.stop();
+        this.commandForwardsManager.stop();
         this.proxyPlayerManager.saveAction();
 
         try {

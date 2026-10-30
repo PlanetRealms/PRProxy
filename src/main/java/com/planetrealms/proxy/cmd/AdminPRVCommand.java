@@ -25,6 +25,7 @@ public class AdminPRVCommand extends VelocityUsageCommandTree {
                         .executes((sender, args) -> {
                             DEBUG_LOGGER.setUnexpectedErrorMessage(PRMessages.UNEXPECTED_ERROR.get());
                             INSTANCE.getRegisteredConfigs().values().forEach(ConfigPropertyClass::reload);
+                            INSTANCE.getCommandForwardsManager().reload();
                             sender.sendMessage(ColorUtils.color("<green>Configuration files reloaded successfully."));
                         })
                 )
