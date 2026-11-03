@@ -59,7 +59,7 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseD
                 .filter(Filters.eq("_id", data.auctionId())).first() != null)
             return false;
 
-        final AuctionHouseItem item = AuctionHouseDocument.fromProtocol(data);
+        final AuctionHouseDocument item = AuctionHouseDocument.fromProtocol(data);
         if (!this.saveValue(item))
             return false;
 
