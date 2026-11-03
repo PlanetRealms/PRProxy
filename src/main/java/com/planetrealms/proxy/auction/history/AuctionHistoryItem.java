@@ -3,6 +3,7 @@ package com.planetrealms.proxy.auction.history;
 import com.planetrealms.morphia.annotations.Entity;
 import com.planetrealms.morphia.annotations.Id;
 import com.planetrealms.protocol.auction.ProtocolAuctionHistoryItem;
+import com.planetrealms.proxy.data.ProtocolConvertible;
 import com.planetrealms.proxy.auction.AuctionHouseItem;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -18,7 +19,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PUBLIC)
 @NotNullByDefault
-public class AuctionHistoryItem {
+public class AuctionHistoryItem implements ProtocolConvertible<ProtocolAuctionHistoryItem> {
     @Id
     private UUID auctionId;
     private UUID sellerId;
@@ -38,6 +39,7 @@ public class AuctionHistoryItem {
         );
     }
 
+    @Override
     public ProtocolAuctionHistoryItem toProtocol() {
         return new ProtocolAuctionHistoryItem(auctionId, sellerId, buyerId, price, itemStack, soldTimestamp);
     }

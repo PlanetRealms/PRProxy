@@ -1,7 +1,6 @@
 package com.planetrealms.proxy.auction.history;
 
-import com.google.common.cache.CacheBuilder;
-import com.planetrealms.commons.mongo.MongoDataMapManager;
+import com.planetrealms.proxy.data.ProtocolMongoDataMapManager;
 import com.planetrealms.morphia.Datastore;
 import com.planetrealms.morphia.query.filters.Filters;
 import com.planetrealms.protocol.auction.ProtocolAuctionHistoryItem;
@@ -12,9 +11,7 @@ import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.ProtocolEventBusType;
 import com.planetrealms.proxy.auction.AuctionHouseItem;
 import org.jetbrains.annotations.NotNullByDefault;
-import org.jetbrains.annotations.Unmodifiable;
 
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -25,15 +22,10 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
  * Only the proxy reads or mutates the auction history MongoDB collection.
  */
 @NotNullByDefault
-public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHistoryItem> {
+public class AuctionHistoryManager extends ProtocolMongoDataMapManager<UUID, AuctionHistoryItem, ProtocolAuctionHistoryItem> {
 
     public AuctionHistoryManager(Datastore datastore) {
-        super(CacheBuilder.newBuilder().build(), datastore, AuctionHistoryItem.class, uuid -> uuid);
-    }
-
-    @Override
-    public void scheduleSaving(Runnable saveAction) {
-        // Every change is persisted explicitly.
+        super(datastore, AuctionHistoryItem.class);
     }
 
     public void startExpiryTask() {
@@ -41,11 +33,6 @@ public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHist
                 .buildTask(INSTANCE, this::expireHistory)
                 .repeat(5L, TimeUnit.MINUTES)
                 .schedule();
-    }
-
-    @Override
-    public boolean saveAction() {
-        throw new UnsupportedOperationException("Auction history is saved per operation.");
     }
 
     public boolean createHistory(AuctionHouseItem item, UUID buyerId) {
@@ -65,13 +52,6 @@ public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHist
             );
         }
         return true;
-    }
-
-    @Unmodifiable
-    public List<ProtocolAuctionHistoryItem> snapshot() {
-        return this.getValues().stream()
-                .map(AuctionHistoryItem::toProtocol)
-                .toList();
     }
 
     private void expireHistory() {

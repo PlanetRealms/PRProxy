@@ -1,7 +1,6 @@
 package com.planetrealms.proxy.auction;
 
-import com.google.common.cache.CacheBuilder;
-import com.planetrealms.commons.mongo.MongoDataMapManager;
+import com.planetrealms.proxy.data.ProtocolMongoDataMapManager;
 import com.planetrealms.morphia.Datastore;
 import com.planetrealms.morphia.ModifyOptions;
 import com.planetrealms.morphia.query.filters.Filters;
@@ -16,7 +15,6 @@ import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.ProtocolEventBusType;
 import com.planetrealms.proxy.auction.history.AuctionHistoryManager;
 import org.jetbrains.annotations.NotNullByDefault;
-import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -32,15 +30,10 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
  * Expired items stay in the collection until claimed or the collection-bin deadline passes.
  */
 @NotNullByDefault
-public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseItem> {
+public class AuctionHouseManager extends ProtocolMongoDataMapManager<UUID, AuctionHouseItem, ProtocolAuctionItem> {
 
     public AuctionHouseManager(Datastore datastore) {
-        super(CacheBuilder.newBuilder().build(), datastore, AuctionHouseItem.class, uuid -> uuid);
-    }
-
-    @Override
-    public void scheduleSaving(Runnable saveAction) {
-        // All writes are committed immediately by the proxy.
+        super(datastore, AuctionHouseItem.class);
     }
 
     public void startExpiryTask() {
@@ -48,18 +41,6 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
                 .buildTask(INSTANCE, this::expireItems)
                 .repeat(1L, TimeUnit.SECONDS)
                 .schedule();
-    }
-
-    @Override
-    public boolean saveAction() {
-        throw new UnsupportedOperationException("Auctions are saved per operation.");
-    }
-
-    @Unmodifiable
-    public List<ProtocolAuctionItem> snapshot() {
-        return this.getValues().stream()
-                .map(AuctionHouseItem::toProtocol)
-                .toList();
     }
 
     public boolean createListing(ProtocolAuctionItem data) {
