@@ -7,6 +7,7 @@ import com.planetrealms.morphia.ModifyOptions;
 import com.planetrealms.morphia.query.filters.Filters;
 import com.planetrealms.morphia.query.updates.UpdateOperators;
 import com.mongodb.client.model.ReturnDocument;
+import com.planetrealms.protocol.auction.AuctionClaimResult;
 import com.planetrealms.protocol.auction.ProtocolAuctionItem;
 import com.planetrealms.protocol.event.auction.DownstreamAuctionListingRemoveEvent;
 import com.planetrealms.protocol.event.auction.DownstreamAuctionListingUpsertEvent;
@@ -15,6 +16,8 @@ import com.planetrealms.proxy.ProtocolEventBusType;
 import com.planetrealms.proxy.auction.history.AuctionHistoryManager;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -109,17 +112,32 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
         return false;
     }
 
-    public boolean claimExpired(@NotNull UUID auctionId, @NotNull UUID sellerId) {
-        final var result = this.getDatastore().find(this.getEntityClass())
-                .filter(Filters.eq("_id", auctionId), Filters.eq("sellerId", sellerId),
-                        Filters.eq("expired", true), Filters.gt("expireTimestamp", System.currentTimeMillis()))
-                .delete();
-        if (result.getDeletedCount() != 1)
-            return false;
+    /**
+     * Claims a batch in one upstream request. Each conditional MongoDB delete is atomic;
+     * returning the successful IDs avoids granting items that were claimed elsewhere or expired.
+     */
+    public @NotNull AuctionClaimResult claimExpiredItems(@NotNull UUID sellerId, @NotNull List<UUID> auctionIds) {
+        final List<UUID> claimed = new ArrayList<>();
+        final long now = System.currentTimeMillis();
 
-        this.removeFromCache(auctionId);
-        this.broadcastRemove(auctionId);
-        return true;
+        for (UUID auctionId : new LinkedHashSet<>(auctionIds)) {
+            try {
+                final var result = this.getDatastore().find(this.getEntityClass())
+                        .filter(Filters.eq("_id", auctionId), Filters.eq("sellerId", sellerId),
+                                Filters.eq("expired", true), Filters.gt("expireTimestamp", now))
+                        .delete();
+                if (result.getDeletedCount() != 1)
+                    continue;
+
+                this.removeFromCache(auctionId);
+                this.broadcastRemove(auctionId);
+                claimed.add(auctionId);
+            } catch (Exception ex) {
+                INSTANCE.getLogger().error("Unable to claim expired auction {} for {}", auctionId, sellerId, ex);
+            }
+        }
+
+        return new AuctionClaimResult(List.copyOf(claimed));
     }
 
     public void expireItems() {
