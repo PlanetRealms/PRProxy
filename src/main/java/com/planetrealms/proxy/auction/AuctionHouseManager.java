@@ -145,8 +145,11 @@ public class AuctionHouseManager extends ProtocolMongoDataMapManager<UUID, Aucti
                 this.broadcastRemove(auctionId);
                 claimed.add(auctionId);
             } catch (Exception ex) {
-                DEBUG_LOGGER.error(DebugSourceImpl.AUCTION_HOUSE,
-                        "Unable to claim expired auction " + auctionId + " for " + sellerId, ex);
+                DEBUG_LOGGER.error(
+                        DebugSourceImpl.AUCTION_HOUSE,
+                        "Unable to claim expired auction " + auctionId + " for " + sellerId,
+                        ex
+                );
             }
         }
 

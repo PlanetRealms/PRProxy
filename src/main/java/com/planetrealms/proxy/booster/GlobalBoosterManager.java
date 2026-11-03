@@ -11,6 +11,7 @@ import com.planetrealms.proxy.ProtocolEventBusType;
 import org.jetbrains.annotations.NotNullByDefault;
 
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
@@ -28,7 +29,7 @@ public class GlobalBoosterManager extends ProtocolMongoDataMapManager<UUID, Glob
     public void startExpiryTask() {
         INSTANCE.getServer().getScheduler()
                 .buildTask(INSTANCE, this::expireBoosters)
-                .repeat(30L, java.util.concurrent.TimeUnit.SECONDS)
+                .repeat(30L, TimeUnit.SECONDS)
                 .schedule();
     }
 
@@ -82,8 +83,11 @@ public class GlobalBoosterManager extends ProtocolMongoDataMapManager<UUID, Glob
                 this.removeFromCache(booster.getUuid());
                 this.broadcastRemove(booster.getUuid());
             } catch (Exception ex) {
-                DEBUG_LOGGER.error(DebugSourceImpl.BOOSTER,
-                        "Failed to expire global booster " + booster.getUuid(), ex);
+                DEBUG_LOGGER.error(
+                        DebugSourceImpl.BOOSTER,
+                        "Failed to expire global booster " + booster.getUuid(), 
+                        ex
+                );
             }
         }
     }
@@ -104,8 +108,11 @@ public class GlobalBoosterManager extends ProtocolMongoDataMapManager<UUID, Glob
         try {
             INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamGlobalBoosterRemoveEvent(boosterId));
         } catch (Exception ex) {
-            DEBUG_LOGGER.error(DebugSourceImpl.BOOSTER,
-                    "Failed to broadcast global booster removal " + boosterId, ex);
+            DEBUG_LOGGER.error(
+                    DebugSourceImpl.BOOSTER,
+                    "Failed to broadcast global booster removal " + boosterId, 
+                    ex
+            );
         }
     }
 
