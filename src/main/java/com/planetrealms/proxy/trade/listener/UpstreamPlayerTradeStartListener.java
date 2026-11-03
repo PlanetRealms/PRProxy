@@ -21,20 +21,7 @@ public class UpstreamPlayerTradeStartListener implements ProtocolRPCEventSubscri
 
     @Override
     public @NotNull CompletableFuture<RPCResponse<?>> onEventInternal(@NotNull UpstreamPlayerTradeStartEvent event) {
-        final UUID tradeId = this.proxyTradeManager.getUnusedRandomId();
-        final ProxyTradeInfo info = new ProxyTradeInfo(
-                tradeId,
-                event.getPlayerTradeInfo(),
-                event.getPlayerTradeInfo()
-                        .stream()
-                        .map(ProtocolPlayerTradeInfo::playerId)
-                        .collect(Collectors.toMap(
-                                entry -> entry,
-                                entry -> false
-                        ))
-        );
-        this.proxyTradeManager.add(tradeId, info);
-
+        final UUID tradeId = this.proxyTradeManager.createTrade(event.getPlayerTradeInfo());
         return CompletableFuture.completedFuture(RPCResponse.forEvent(event, tradeId));
     }
 }

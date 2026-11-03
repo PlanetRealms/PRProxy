@@ -17,10 +17,9 @@ public class UpstreamPlayerTradeCancelListener implements ProtocolRPCEventSubscr
     @Override
     public @NotNull CompletableFuture<RPCResponse<?>> onEventInternal(@NotNull UpstreamPlayerTradeCancelEvent event) {
         final ProxyTradeInfo trade = INSTANCE.getProxyTradeManager().get(event.getTradeId());
-        if (trade == null)
-            return CompletableFuture.completedFuture(RPCResponse.forEvent(event, false));
-
-        INSTANCE.getProxyTradeManager().remove(event.getTradeId());
-        return CompletableFuture.completedFuture(RPCResponse.forEvent(event, true));
+        final boolean cancelled = trade != null && trade.cancel(event.getPlayerId());
+        if (cancelled)
+            INSTANCE.getProxyTradeManager().remove(event.getTradeId());
+        return CompletableFuture.completedFuture(RPCResponse.forEvent(event, cancelled));
     }
 }
