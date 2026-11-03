@@ -3,6 +3,7 @@ package com.planetrealms.proxy.server.upstream.listener;
 import com.planetrealms.event.impl.rabbitmq.rpc.RPCResponse;
 import com.planetrealms.protocol.event.ProtocolRPCEventSubscriber;
 import com.planetrealms.protocol.event.server.UpstreamServerStartupEvent;
+import com.planetrealms.protocol.server.ServerStartupData;
 import com.planetrealms.protocol.annotation.PRRemoteListener;
 import com.planetrealms.proxy.server.downstream.GameServerManager;
 import com.planetrealms.proxy.server.downstream.GameServerStatus;
@@ -22,6 +23,8 @@ public class UpstreamServerStartupListener implements ProtocolRPCEventSubscriber
         final var backendServer = ProtocolServerFactory.fromProtocol(event.getServerData(), GameServerStatus.AVAILABLE);
         gameServerManager.add(backendServer);
 
-        return CompletableFuture.completedFuture(RPCResponse.forEvent(event, true));
+        return CompletableFuture.completedFuture(RPCResponse.forEvent(event, new ServerStartupData(true,
+                INSTANCE.getAuctionHouseManager().snapshot(),
+                INSTANCE.getAuctionHistoryManager().snapshot())));
     }
 }
