@@ -8,7 +8,7 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.NotNullByDefault;
 
 import java.util.UUID;
 
@@ -17,21 +17,28 @@ import java.util.UUID;
 @Getter
 @AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PUBLIC)
+@NotNullByDefault
 public class AuctionHistoryItem {
     @Id
-    private @NotNull UUID auctionId;
-    private @NotNull UUID sellerId;
-    private @NotNull UUID buyerId;
+    private UUID auctionId;
+    private UUID sellerId;
+    private UUID buyerId;
     private long price;
-    private @NotNull String itemStack;
+    private String itemStack;
     private long soldTimestamp;
 
-    public static @NotNull AuctionHistoryItem fromSale(@NotNull AuctionHouseItem item, @NotNull UUID buyerId) {
-        return new AuctionHistoryItem(item.getAuctionId(), item.getSellerId(), buyerId,
-                item.getPrice(), item.getItemStack(), System.currentTimeMillis());
+    public static AuctionHistoryItem fromSale(AuctionHouseItem item, UUID buyerId) {
+        return new AuctionHistoryItem(
+                item.getAuctionId(),
+                item.getSellerId(), 
+                buyerId,
+                item.getPrice(), 
+                item.getItemStack(),
+                System.currentTimeMillis()
+        );
     }
 
-    public @NotNull ProtocolAuctionHistoryItem toProtocol() {
+    public ProtocolAuctionHistoryItem toProtocol() {
         return new ProtocolAuctionHistoryItem(auctionId, sellerId, buyerId, price, itemStack, soldTimestamp);
     }
 }

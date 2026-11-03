@@ -2,6 +2,7 @@ package com.planetrealms.proxy.booster;
 
 import com.planetrealms.morphia.annotations.Entity;
 import com.planetrealms.morphia.annotations.Id;
+import com.planetrealms.protocol.booster.BoosterType;
 import com.planetrealms.protocol.booster.ProtocolBooster;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -28,11 +29,16 @@ public class GlobalBooster {
     private long expireTime;
 
     public ProtocolBooster toProtocol() {
-        return new ProtocolBooster(this.uuid, com.planetrealms.protocol.booster.BoosterType.valueOf(this.type), this.multiplier, this.startTime, this.expireTime);
+        return new ProtocolBooster(this.uuid, BoosterType.valueOf(this.type), this.multiplier, this.startTime, this.expireTime);
     }
 
     public static GlobalBooster fromProtocol(ProtocolBooster booster) {
-        return new GlobalBooster(booster.getUuid(), booster.getType().name(), booster.getMultiplier(),
-                booster.getStartTime(), booster.getExpireTime());
+        return new GlobalBooster(
+                booster.getUuid(), 
+                booster.getType().name(), 
+                booster.getMultiplier(),
+                booster.getStartTime(), 
+                booster.getExpireTime()
+        );
     }
 }

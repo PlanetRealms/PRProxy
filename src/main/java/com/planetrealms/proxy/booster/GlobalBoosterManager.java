@@ -10,6 +10,7 @@ import com.planetrealms.protocol.event.booster.DownstreamGlobalBoosterUpsertEven
 import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.proxy.ProtocolEventBusType;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +18,9 @@ import java.util.UUID;
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
-/** Single writer for network-wide boosters. Backend servers only hold synchronized caches. */
+/**
+ * Single writer for network-wide boosters. Backend servers only hold synchronized caches.
+ */
 @NotNullByDefault
 public class GlobalBoosterManager extends MongoDataMapManager<UUID, GlobalBooster> {
 
@@ -30,17 +33,27 @@ public class GlobalBoosterManager extends MongoDataMapManager<UUID, GlobalBooste
         // All changes are persisted synchronously by the proxy.
     }
 
+    public void startExpiryTask() {
+        INSTANCE.getServer().getScheduler()
+                .buildTask(INSTANCE, this::expireBoosters)
+                .repeat(30L, java.util.concurrent.TimeUnit.SECONDS)
+                .schedule();
+    }
+
     @Override
     public boolean saveAction() {
         throw new UnsupportedOperationException("Global boosters are persisted individually.");
     }
 
+    @Unmodifiable
     public List<ProtocolBooster> snapshot() {
-        return this.getValues().stream().map(GlobalBooster::toProtocol).toList();
+        return this.getValues().stream()
+                .map(GlobalBooster::toProtocol)
+                .toList();
     }
 
     public boolean addBooster(ProtocolBooster data) {
-        if (data.getType() == null || !Float.isFinite(data.getMultiplier()) || data.getMultiplier() <= 0
+        if (!Float.isFinite(data.getMultiplier()) || data.getMultiplier() <= 0
                 || data.getStartTime() < 0 || (data.getExpireTime() != -1 && data.getExpireTime() <= data.getStartTime()))
             return false;
 
@@ -69,7 +82,7 @@ public class GlobalBoosterManager extends MongoDataMapManager<UUID, GlobalBooste
         return true;
     }
 
-    public void expireBoosters() {
+    private void expireBoosters() {
         final long now = System.currentTimeMillis();
         for (GlobalBooster booster : this.getValues()) {
             if (booster.getExpireTime() == -1 || booster.getExpireTime() > now)
@@ -77,8 +90,11 @@ public class GlobalBoosterManager extends MongoDataMapManager<UUID, GlobalBooste
 
             try {
                 final var result = this.getDatastore().find(this.getEntityClass())
-                        .filter(Filters.eq("_id", booster.getUuid()),
-                                Filters.ne("expireTime", -1L), Filters.lte("expireTime", now))
+                        .filter(
+                                Filters.eq("_id", booster.getUuid()),
+                                Filters.ne("expireTime", -1L),
+                                Filters.lte("expireTime", now)
+                        )
                         .delete();
                 if (result.getDeletedCount() != 1)
                     continue;
@@ -96,8 +112,11 @@ public class GlobalBoosterManager extends MongoDataMapManager<UUID, GlobalBooste
         try {
             INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamGlobalBoosterUpsertEvent(booster));
         } catch (Exception ex) {
-            DEBUG_LOGGER.error(DebugSourceImpl.BOOSTER,
-                    "Failed to broadcast global booster addition " + booster.getUuid(), ex);
+            DEBUG_LOGGER.error(
+                    DebugSourceImpl.BOOSTER,
+                    "Failed to broadcast global booster addition " + booster.getUuid(), 
+                    ex
+            );
         }
     }
 

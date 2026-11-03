@@ -8,12 +8,8 @@ import com.planetrealms.protocol.sound.PRSounds;
 import com.planetrealms.proxy.announcement.AnnouncementTask;
 import com.planetrealms.proxy.auction.AuctionHouseManager;
 import com.planetrealms.proxy.auction.history.AuctionHistoryManager;
-import com.planetrealms.proxy.auction.task.AuctionHouseItemExpiryTask;
-import com.planetrealms.proxy.auction.task.AuctionHistoryItemExpiryTask;
 import com.planetrealms.proxy.booster.GlobalBoosterManager;
-import com.planetrealms.proxy.booster.task.GlobalBoosterExpiryTask;
 import com.velocitypowered.api.scheduler.ScheduledTask;
-import java.util.concurrent.TimeUnit;
 import com.planetrealms.proxy.cmd.CommandForwardsManager;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.player.connection.queue.PlayerConnectionQueueManager;
@@ -288,18 +284,9 @@ public class PRProxy implements PRProtocolPlatform {
         this.playerConnectionQueueManager.startAll();
         this.announcementTask = new AnnouncementTask(this);
         this.announcementTask.start();
-        this.auctionExpiryTask = this.server.getScheduler()
-                .buildTask(this, new AuctionHouseItemExpiryTask(this.auctionHouseManager))
-                .repeat(1L, TimeUnit.SECONDS)
-                .schedule();
-        this.auctionHistoryExpiryTask = this.server.getScheduler()
-                .buildTask(this, new AuctionHistoryItemExpiryTask(this.auctionHistoryManager))
-                .repeat(5L, TimeUnit.MINUTES)
-                .schedule();
-        this.boosterExpiryTask = this.server.getScheduler()
-                .buildTask(this, new GlobalBoosterExpiryTask(this.globalBoosterManager))
-                .repeat(30L, TimeUnit.SECONDS)
-                .schedule();
+        this.auctionHouseManager.startExpiryTask();
+        this.auctionHistoryManager.startExpiryTask();
+        this.globalBoosterManager.startExpiryTask();
     }
     
     private void loadData() {

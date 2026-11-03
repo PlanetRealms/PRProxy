@@ -6,7 +6,7 @@ import com.planetrealms.protocol.event.ProtocolRPCEventSubscriber;
 import com.planetrealms.protocol.event.trade.UpstreamPlayerTradeMutationEvent;
 import com.planetrealms.protocol.trade.ProtocolTradeSnapshot;
 import com.planetrealms.proxy.trade.ProxyTradeInfo;
-import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.NotNullByDefault;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -14,9 +14,11 @@ import java.util.concurrent.CompletableFuture;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 @PRRemoteListener(UpstreamPlayerTradeMutationEvent.class)
+@NotNullByDefault
 public class UpstreamPlayerTradeMutationListener implements ProtocolRPCEventSubscriber<UpstreamPlayerTradeMutationEvent> {
+    
     @Override
-    public @NotNull CompletableFuture<RPCResponse<?>> onEventInternal(@NotNull UpstreamPlayerTradeMutationEvent event) {
+    public CompletableFuture<RPCResponse<?>> onEventInternal(UpstreamPlayerTradeMutationEvent event) {
         final ProxyTradeInfo trade = INSTANCE.getProxyTradeManager().get(event.getTradeId());
         final ProtocolTradeSnapshot snapshot = trade == null
                 ? new ProtocolTradeSnapshot(event.getTradeId(), -1, false, List.of())

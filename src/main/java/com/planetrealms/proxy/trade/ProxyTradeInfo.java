@@ -13,46 +13,46 @@ import com.planetrealms.protocol.trade.ProtocolTradeSnapshot;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.proxy.ProtocolEventBusType;
 import com.velocitypowered.api.scheduler.ScheduledTask;
-import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
-/** Authoritative trade session. Backends only escrow assets and render replicated offers. */
+/**
+ * Authoritative trade session. Backends only escrow assets and render replicated offers.
+ */
+@NotNullByDefault
 public class ProxyTradeInfo {
     private static final int MAX_ITEMS_PER_PLAYER = 45;
 
-    private enum Phase { OPEN, PREPARING, CANCELLED, COMPLETED }
+    private enum Phase {OPEN, PREPARING, CANCELLED, COMPLETED}
 
-    private final @NotNull UUID tradeId;
-    private final @NotNull Set<@NotNull ProtocolPlayerTradeInfo> playerInfoSet;
-    private final @NotNull Map<UUID, Offer> offers = new LinkedHashMap<>();
+    private final UUID tradeId;
+    private final Set<ProtocolPlayerTradeInfo> playerInfoSet;
+    private final Map<UUID, Offer> offers = new LinkedHashMap<>();
     private @Nullable ScheduledTask countdownTask;
     private Phase phase = Phase.OPEN;
     private long revision;
     private int countdown = 5;
 
-    public ProxyTradeInfo(@NotNull UUID tradeId, @NotNull Set<ProtocolPlayerTradeInfo> players) {
+    public ProxyTradeInfo(UUID tradeId, Set<ProtocolPlayerTradeInfo> players) {
         this.tradeId = tradeId;
         this.playerInfoSet = Set.copyOf(players);
         players.forEach(info -> this.offers.put(info.playerId(), new Offer()));
     }
 
+    @UnmodifiableView
     public Set<UUID> getPlayerIds() {
-        return Set.copyOf(this.offers.keySet());
+        return Collections.unmodifiableSet(this.offers.keySet());
     }
 
-    public synchronized @NotNull ProtocolTradeSnapshot mutate(@NotNull UpstreamPlayerTradeMutationEvent event) {
+    public synchronized ProtocolTradeSnapshot mutate(UpstreamPlayerTradeMutationEvent event) {
         final Offer offer = this.offers.get(event.getPlayerId());
         if (this.phase != Phase.OPEN || offer == null || event.getExpectedRevision() != this.revision)
             return this.snapshot(false);
@@ -61,8 +61,7 @@ public class ProxyTradeInfo {
         switch (event.getMutation()) {
             case ADD_ITEM -> {
                 final ProtocolTradeItem item = event.getItem();
-                if (item != null && item.itemId() != null && item.itemNbt() != null
-                        && !item.itemNbt().isBlank() && !offer.accepted
+                if (item != null && !item.itemNbt().isBlank() && !offer.accepted
                         && offer.items.size() < MAX_ITEMS_PER_PLAYER
                         && !offer.items.containsKey(item.itemId())) {
                     offer.items.put(item.itemId(), item);
@@ -96,35 +95,47 @@ public class ProxyTradeInfo {
 
         this.revision++;
         this.cancelCountdown();
+
         final ProtocolTradeSnapshot snapshot = this.snapshot(true);
         this.broadcastState(snapshot);
         this.broadcastCountdown();
+
         if (this.offers.values().stream().allMatch(value -> value.accepted))
             this.startCountdown();
+
         return snapshot;
     }
 
-    public synchronized boolean cancel(@NotNull UUID playerId) {
+    public synchronized boolean cancel(UUID playerId) {
         if ((this.phase != Phase.OPEN && this.phase != Phase.PREPARING) || !this.offers.containsKey(playerId))
             return false;
+
         this.phase = Phase.CANCELLED;
         this.cancelCountdown();
         this.broadcastCancellation(playerId);
         return true;
     }
 
-    private @NotNull ProtocolTradeSnapshot snapshot(boolean accepted) {
+    private ProtocolTradeSnapshot snapshot(boolean accepted) {
         final List<ProtocolTradeOffer> values = new ArrayList<>();
         for (Map.Entry<UUID, Offer> entry : this.offers.entrySet()) {
             final Offer offer = entry.getValue();
-            values.add(new ProtocolTradeOffer(entry.getKey(), List.copyOf(offer.items.values()),
-                    offer.money, offer.accepted));
+            values.add(new ProtocolTradeOffer(
+                    entry.getKey(),
+                    List.copyOf(offer.items.values()),
+                    offer.money,
+                    offer.accepted
+            ));
         }
         return new ProtocolTradeSnapshot(this.tradeId, this.revision, accepted, List.copyOf(values));
     }
 
     private void broadcastState(ProtocolTradeSnapshot snapshot) {
-        for (String server : this.playerInfoSet.stream().map(ProtocolPlayerTradeInfo::playerServer).distinct().toList())
+        for (String server : this.playerInfoSet.stream()
+                .map(ProtocolPlayerTradeInfo::playerServer)
+                .distinct()
+                .toList()
+        )
             INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                     .postToServer(new DownstreamPlayerTradeStateEvent(snapshot), server);
     }
@@ -132,20 +143,24 @@ public class ProxyTradeInfo {
     private void startCountdown() {
         if (this.countdownTask != null || this.phase != Phase.OPEN)
             return;
+
         this.countdown = 5;
         this.countdownTask = INSTANCE.getServer().getScheduler().buildTask(INSTANCE, _ -> {
-            synchronized (this) {
-                if (this.phase != Phase.OPEN || !this.offers.values().stream().allMatch(value -> value.accepted))
-                    return;
-                if (--this.countdown <= 0) {
-                    this.phase = Phase.PREPARING;
-                    this.cancelCountdown();
-                    this.prepareSettlement(this.snapshot(true));
-                    return;
-                }
-                this.broadcastCountdown();
-            }
-        }).repeat(1L, TimeUnit.SECONDS).schedule();
+                    synchronized (this) {
+                        if (this.phase != Phase.OPEN || !this.offers.values().stream().allMatch(value -> value.accepted))
+                            return;
+
+                        if (--this.countdown <= 0) {
+                            this.phase = Phase.PREPARING;
+                            this.cancelCountdown();
+                            this.prepareSettlement(this.snapshot(true));
+                            return;
+                        }
+                        this.broadcastCountdown();
+                    }
+                })
+                .repeat(1L, TimeUnit.SECONDS)
+                .schedule();
     }
 
     /**
@@ -166,7 +181,7 @@ public class ProxyTradeInfo {
                                         "Failed to verify trade escrow for player " + player.playerId(), ex);
                                 return false;
                             }
-                            return Boolean.TRUE.equals(ready);
+                            return ready;
                         })
                         .completeOnTimeout(false, 15L, TimeUnit.SECONDS))
                 .toList();
@@ -186,7 +201,8 @@ public class ProxyTradeInfo {
                         try {
                             INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
                                     new DownstreamPlayerTradeSuccessEvent(this.tradeId, player.playerId(), finalState),
-                                    player.playerServer());
+                                    player.playerServer()
+                            );
                         } catch (Exception ex) {
                             DEBUG_LOGGER.error(DebugSourceImpl.PLAYER_TRADE,
                                     "Failed to notify " + player.playerServer() + " of committed trade " + this.tradeId,
@@ -203,18 +219,29 @@ public class ProxyTradeInfo {
         for (String server : this.playerInfoSet.stream().map(ProtocolPlayerTradeInfo::playerServer).distinct().toList()) {
             try {
                 INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
-                        new DownstreamPlayerTradeCancelledEvent(this.tradeId, cancelledBy), server);
+                        new DownstreamPlayerTradeCancelledEvent(this.tradeId, cancelledBy),
+                        server
+                );
             } catch (Exception ex) {
-                DEBUG_LOGGER.error(DebugSourceImpl.PLAYER_TRADE,
-                        "Failed to notify " + server + " of cancelled trade " + this.tradeId, ex);
+                DEBUG_LOGGER.error(
+                        DebugSourceImpl.PLAYER_TRADE,
+                        "Failed to notify " + server + " of cancelled trade " + this.tradeId,
+                        ex
+                );
             }
         }
     }
 
     private void broadcastCountdown() {
-        for (String server : this.playerInfoSet.stream().map(ProtocolPlayerTradeInfo::playerServer).distinct().toList())
+        for (String server : this.playerInfoSet.stream()
+                .map(ProtocolPlayerTradeInfo::playerServer)
+                .distinct()
+                .toList()
+        )
             INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
-                    new DownstreamPlayerTradeCountdownSetEvent(this.tradeId, this.countdown), server);
+                    new DownstreamPlayerTradeCountdownSetEvent(this.tradeId, this.countdown),
+                    server
+            );
     }
 
     private void cancelCountdown() {
