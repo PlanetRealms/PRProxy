@@ -9,6 +9,7 @@ import com.planetrealms.morphia.query.updates.UpdateOperators;
 import com.mongodb.client.model.ReturnDocument;
 import com.planetrealms.protocol.auction.AuctionClaimResult;
 import com.planetrealms.protocol.auction.ProtocolAuctionItem;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.protocol.event.auction.DownstreamAuctionListingRemoveEvent;
 import com.planetrealms.protocol.event.auction.DownstreamAuctionListingUpsertEvent;
 import com.planetrealms.proxy.PRConfig;
@@ -21,6 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
+import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 /**
@@ -108,7 +110,8 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
             this.addToCache(auctionId, item);
             this.broadcastUpsert(item);
         } else
-            INSTANCE.getLogger().error("Auction {} was removed but could not be restored after history failure", auctionId);
+            DEBUG_LOGGER.error(DebugSourceImpl.AUCTION_HOUSE,
+                    "Auction " + auctionId + " was removed but could not be restored after history failure");
         return false;
     }
 
@@ -133,7 +136,8 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
                 this.broadcastRemove(auctionId);
                 claimed.add(auctionId);
             } catch (Exception ex) {
-                INSTANCE.getLogger().error("Unable to claim expired auction {} for {}", auctionId, sellerId, ex);
+                DEBUG_LOGGER.error(DebugSourceImpl.AUCTION_HOUSE,
+                        "Unable to claim expired auction " + auctionId + " for " + sellerId, ex);
             }
         }
 
@@ -170,7 +174,8 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
                     this.broadcastUpsert(expired);
                 }
             } catch (Exception ex) {
-                INSTANCE.getLogger().error("Unable to expire auction listing {}", item.getAuctionId(), ex);
+                DEBUG_LOGGER.error(DebugSourceImpl.AUCTION_HOUSE,
+                        "Unable to expire auction listing " + item.getAuctionId(), ex);
             }
         }
     }
@@ -181,7 +186,8 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
                     .post(new DownstreamAuctionListingUpsertEvent(item.toProtocol()));
         } catch (Exception ex) {
             // Never report a committed MongoDB write as failed just because broadcast failed.
-            INSTANCE.getLogger().error("Unable to broadcast auction update {} (resync on startup)", item.getAuctionId(), ex);
+            DEBUG_LOGGER.error(DebugSourceImpl.AUCTION_HOUSE,
+                    "Unable to broadcast auction update " + item.getAuctionId() + " (resync on startup)", ex);
         }
     }
 
@@ -190,7 +196,8 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
             INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                     .post(new DownstreamAuctionListingRemoveEvent(auctionId));
         } catch (Exception ex) {
-            INSTANCE.getLogger().error("Unable to broadcast auction removal {} (resync on startup)", auctionId, ex);
+            DEBUG_LOGGER.error(DebugSourceImpl.AUCTION_HOUSE,
+                    "Unable to broadcast auction removal " + auctionId + " (resync on startup)", ex);
         }
     }
 
