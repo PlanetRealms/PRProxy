@@ -10,6 +10,8 @@ import com.planetrealms.proxy.auction.AuctionHouseManager;
 import com.planetrealms.proxy.auction.history.AuctionHistoryManager;
 import com.planetrealms.proxy.auction.task.AuctionHouseItemExpiryTask;
 import com.planetrealms.proxy.auction.task.AuctionHistoryItemExpiryTask;
+import com.planetrealms.proxy.booster.GlobalBoosterManager;
+import com.planetrealms.proxy.booster.task.GlobalBoosterExpiryTask;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import java.util.concurrent.TimeUnit;
 import com.planetrealms.proxy.cmd.CommandForwardsManager;
@@ -107,8 +109,10 @@ public class PRProxy implements PRProtocolPlatform {
     private PRProxyPlayerManager proxyPlayerManager;
     private AuctionHouseManager auctionHouseManager;
     private AuctionHistoryManager auctionHistoryManager;
+    private GlobalBoosterManager globalBoosterManager;
     private ScheduledTask auctionExpiryTask;
     private ScheduledTask auctionHistoryExpiryTask;
+    private ScheduledTask boosterExpiryTask;
     private ProxyTradeManager proxyTradeManager;
 
     @Inject
@@ -180,6 +184,7 @@ public class PRProxy implements PRProtocolPlatform {
         this.proxyPlayerManager = new PRProxyPlayerManager(this.mongoDatastore);
         this.auctionHouseManager = new AuctionHouseManager(this.mongoDatastore);
         this.auctionHistoryManager = new AuctionHistoryManager(this.mongoDatastore);
+        this.globalBoosterManager = new GlobalBoosterManager(this.mongoDatastore);
         this.playerConnectionRouter = new PlayerConnectionRouter(this.gameServerManager);
         this.proxyPlanetManager = new ProxyPlanetManager();
         this.gameServerPingManager = new GameServerPingManager(this.gameServerManager);
@@ -193,6 +198,7 @@ public class PRProxy implements PRProtocolPlatform {
         this.announcementTask.stop();
         if (this.auctionExpiryTask != null) this.auctionExpiryTask.cancel();
         if (this.auctionHistoryExpiryTask != null) this.auctionHistoryExpiryTask.cancel();
+        if (this.boosterExpiryTask != null) this.boosterExpiryTask.cancel();
         this.proxyPlayerManager.saveAction();
 
         try {
@@ -290,12 +296,17 @@ public class PRProxy implements PRProtocolPlatform {
                 .buildTask(this, new AuctionHistoryItemExpiryTask(this.auctionHistoryManager))
                 .repeat(5L, TimeUnit.MINUTES)
                 .schedule();
+        this.boosterExpiryTask = this.server.getScheduler()
+                .buildTask(this, new GlobalBoosterExpiryTask(this.globalBoosterManager))
+                .repeat(30L, TimeUnit.SECONDS)
+                .schedule();
     }
     
     private void loadData() {
         this.commandForwardsManager.loadAction(true);
-        if (!this.auctionHouseManager.loadAction() || !this.auctionHistoryManager.loadAction())
-            throw new IllegalStateException("Failed to load persistent auction state on the proxy.");
+        if (!this.auctionHouseManager.loadAction() || !this.auctionHistoryManager.loadAction()
+                || !this.globalBoosterManager.loadAction())
+            throw new IllegalStateException("Failed to load persistent auction or global booster state on the proxy.");
     }
 
     @Override

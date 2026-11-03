@@ -25,6 +25,7 @@ public class UpstreamServerStartupListener implements ProtocolRPCEventSubscriber
 
         return CompletableFuture.completedFuture(RPCResponse.forEvent(event, new ServerStartupData(true,
                 INSTANCE.getAuctionHouseManager().snapshot(),
-                INSTANCE.getAuctionHistoryManager().snapshot())));
+                INSTANCE.getAuctionHistoryManager().snapshot(),
+                INSTANCE.getGlobalBoosterManager().snapshot())));
     }
 }
