@@ -1,6 +1,6 @@
 package com.planetrealms.proxy.booster;
 
-import com.planetrealms.proxy.data.ProtocolMongoDataMapManager;
+import com.planetrealms.protocol.data.ProtocolMongoDataMapManager;
 import com.planetrealms.morphia.Datastore;
 import com.planetrealms.morphia.query.filters.Filters;
 import com.planetrealms.protocol.booster.ProtocolBooster;

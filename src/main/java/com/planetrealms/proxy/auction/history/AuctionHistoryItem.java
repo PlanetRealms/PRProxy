@@ -3,7 +3,7 @@ package com.planetrealms.proxy.auction.history;
 import com.planetrealms.morphia.annotations.Entity;
 import com.planetrealms.morphia.annotations.Id;
 import com.planetrealms.protocol.auction.ProtocolAuctionHistoryItem;
-import com.planetrealms.proxy.data.ProtocolConvertible;
+import com.planetrealms.protocol.data.ProtocolConvertible;
 import com.planetrealms.proxy.auction.AuctionHouseItem;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

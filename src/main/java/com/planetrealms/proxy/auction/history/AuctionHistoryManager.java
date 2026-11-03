@@ -1,6 +1,6 @@
 package com.planetrealms.proxy.auction.history;
 
-import com.planetrealms.proxy.data.ProtocolMongoDataMapManager;
+import com.planetrealms.protocol.data.ProtocolMongoDataMapManager;
 import com.planetrealms.morphia.Datastore;
 import com.planetrealms.morphia.query.filters.Filters;
 import com.planetrealms.protocol.auction.ProtocolAuctionHistoryItem;
