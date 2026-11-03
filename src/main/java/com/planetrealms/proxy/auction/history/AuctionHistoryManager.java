@@ -4,6 +4,7 @@ import com.google.common.cache.CacheBuilder;
 import com.planetrealms.commons.mongo.MongoDataMapManager;
 import com.planetrealms.morphia.Datastore;
 import com.planetrealms.morphia.query.filters.Filters;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.protocol.event.auction.DownstreamAuctionHistoryRemoveEvent;
 import com.planetrealms.protocol.event.auction.DownstreamAuctionHistoryUpsertEvent;
 import com.planetrealms.proxy.PRConfig;
@@ -14,6 +15,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 import java.util.UUID;
 
+import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 /** Only the proxy reads or mutates the auction history MongoDB collection. */
@@ -43,7 +45,8 @@ public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHist
             INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                     .post(new DownstreamAuctionHistoryUpsertEvent(history.toProtocol()));
         } catch (Exception ex) {
-            INSTANCE.getLogger().error("Unable to broadcast history addition {} (resync on startup)", history.getAuctionId(), ex);
+            DEBUG_LOGGER.error(DebugSourceImpl.AUCTION_HOUSE,
+                    "Unable to broadcast history addition " + history.getAuctionId() + " (resync on startup)", ex);
         }
         return true;
     }
@@ -71,10 +74,12 @@ public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHist
                     INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                             .post(new DownstreamAuctionHistoryRemoveEvent(item.getAuctionId()));
                 } catch (Exception ex) {
-                    INSTANCE.getLogger().error("Unable to broadcast history removal {}", item.getAuctionId(), ex);
+                    DEBUG_LOGGER.error(DebugSourceImpl.AUCTION_HOUSE,
+                            "Unable to broadcast history removal " + item.getAuctionId(), ex);
                 }
             } catch (Exception ex) {
-                INSTANCE.getLogger().error("Unable to expire auction history {}", item.getAuctionId(), ex);
+                DEBUG_LOGGER.error(DebugSourceImpl.AUCTION_HOUSE,
+                        "Unable to expire auction history " + item.getAuctionId(), ex);
             }
         }
     }
