@@ -1,41 +1,37 @@
 package com.planetrealms.proxy.auction.history;
 
+import com.planetrealms.morphia.annotations.Entity;
+import com.planetrealms.morphia.annotations.Id;
 import com.planetrealms.protocol.auction.ProtocolAuctionHistoryItem;
 import com.planetrealms.proxy.auction.AuctionHouseItem;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
-import org.jetbrains.annotations.NotNullByDefault;
+import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
 
-/** Proxy-side auction history view; MongoDB mapping lives in AuctionHistoryDocument. */
+/** Keeps the same collection and BSON field names as the former backend entity. */
+@Entity(value = "auction.history")
 @Getter
-@RequiredArgsConstructor
-@NotNullByDefault
+@AllArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PUBLIC)
 public class AuctionHistoryItem {
-    private final ProtocolAuctionHistoryItem data;
+    @Id
+    private @NotNull UUID auctionId;
+    private @NotNull UUID sellerId;
+    private @NotNull UUID buyerId;
+    private long price;
+    private @NotNull String itemStack;
+    private long soldTimestamp;
 
-    public static AuctionHistoryItem fromProtocol(ProtocolAuctionHistoryItem data) {
-        return new AuctionHistoryItem(data);
+    public static @NotNull AuctionHistoryItem fromSale(@NotNull AuctionHouseItem item, @NotNull UUID buyerId) {
+        return new AuctionHistoryItem(item.getAuctionId(), item.getSellerId(), buyerId,
+                item.getPrice(), item.getItemStack(), System.currentTimeMillis());
     }
 
-    public static AuctionHistoryItem fromSale(AuctionHouseItem item, UUID buyerId) {
-        final var listing = item.toProtocol();
-        return new AuctionHistoryItem(new ProtocolAuctionHistoryItem(
-                listing.auctionId(), listing.sellerId(), buyerId, listing.price(),
-                listing.itemNbt(), System.currentTimeMillis()
-        ));
-    }
-
-    public ProtocolAuctionHistoryItem toProtocol() {
-        return this.data;
-    }
-
-    public UUID getAuctionId() {
-        return this.data.auctionId();
-    }
-
-    public long getSoldTimestamp() {
-        return this.data.soldTimestamp();
+    public @NotNull ProtocolAuctionHistoryItem toProtocol() {
+        return new ProtocolAuctionHistoryItem(auctionId, sellerId, buyerId, price, itemStack, soldTimestamp);
     }
 }

@@ -19,10 +19,10 @@ import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 /** Only the proxy reads or mutates the auction history MongoDB collection. */
-public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHistoryDocument> {
+public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHistoryItem> {
 
     public AuctionHistoryManager(@NotNull Datastore datastore) {
-        super(CacheBuilder.newBuilder().build(), datastore, AuctionHistoryDocument.class, uuid -> uuid);
+        super(CacheBuilder.newBuilder().build(), datastore, AuctionHistoryItem.class, uuid -> uuid);
     }
 
     @Override
@@ -36,9 +36,7 @@ public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHist
     }
 
     public boolean createHistory(@NotNull AuctionHouseItem item, @NotNull UUID buyerId) {
-        final AuctionHistoryDocument history = AuctionHistoryDocument.fromProtocol(
-                AuctionHistoryItem.fromSale(item, buyerId).toProtocol()
-        );
+        final AuctionHistoryItem history = AuctionHistoryItem.fromSale(item, buyerId);
         if (!this.saveValue(history))
             return false;
 
@@ -54,12 +52,12 @@ public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHist
     }
 
     public @NotNull List<com.planetrealms.protocol.auction.ProtocolAuctionHistoryItem> snapshot() {
-        return this.getValues().stream().map(AuctionHistoryDocument::toProtocol).toList();
+        return this.getValues().stream().map(AuctionHistoryItem::toProtocol).toList();
     }
 
     public void expireHistory() {
         final long cutoff = System.currentTimeMillis() - PRConfig.AuctionHouse.KEEP_HISTORY_TIME.get();
-        for (AuctionHistoryDocument item : this.getValues()) {
+        for (AuctionHistoryItem item : this.getValues()) {
             if (item.getSoldTimestamp() > cutoff)
                 continue;
 
@@ -87,7 +85,7 @@ public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHist
     }
 
     @Override
-    protected @NotNull UUID extractKeyFromValue(@NotNull AuctionHistoryDocument value) {
+    protected @NotNull UUID extractKeyFromValue(@NotNull AuctionHistoryItem value) {
         return value.getAuctionId();
     }
 }
