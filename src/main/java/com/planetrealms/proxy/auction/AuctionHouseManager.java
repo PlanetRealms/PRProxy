@@ -158,13 +158,22 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
     }
 
     private void broadcastUpsert(@NotNull AuctionHouseItem item) {
-        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .post(new DownstreamAuctionListingUpsertEvent(item.toProtocol()));
+        try {
+            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                    .post(new DownstreamAuctionListingUpsertEvent(item.toProtocol()));
+        } catch (Exception ex) {
+            // Never report a committed MongoDB write as failed just because broadcast failed.
+            INSTANCE.getLogger().error("Unable to broadcast auction update {} (resync on startup)", item.getAuctionId(), ex);
+        }
     }
 
     private void broadcastRemove(@NotNull UUID auctionId) {
-        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .post(new DownstreamAuctionListingRemoveEvent(auctionId));
+        try {
+            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                    .post(new DownstreamAuctionListingRemoveEvent(auctionId));
+        } catch (Exception ex) {
+            INSTANCE.getLogger().error("Unable to broadcast auction removal {} (resync on startup)", auctionId, ex);
+        }
     }
 
     @Override
