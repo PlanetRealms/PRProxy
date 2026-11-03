@@ -94,6 +94,7 @@ public class ProxyTradeInfo {
         this.cancelCountdown();
         final ProtocolTradeSnapshot snapshot = this.snapshot(true);
         this.broadcastState(snapshot);
+        this.broadcastCountdown();
         if (this.offers.values().stream().allMatch(value -> value.accepted))
             this.startCountdown();
         return snapshot;
@@ -142,13 +143,18 @@ public class ProxyTradeInfo {
                         INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
                                 new DownstreamPlayerTradeSuccessEvent(this.tradeId, info.playerId(), finalState),
                                 info.playerServer());
+                    INSTANCE.getProxyTradeManager().remove(this.tradeId);
                     return;
                 }
-                for (String server : this.playerInfoSet.stream().map(ProtocolPlayerTradeInfo::playerServer).distinct().toList())
-                    INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
-                            new DownstreamPlayerTradeCountdownSetEvent(this.tradeId, this.countdown), server);
+                this.broadcastCountdown();
             }
         }).repeat(1L, TimeUnit.SECONDS).schedule();
+    }
+
+    private void broadcastCountdown() {
+        for (String server : this.playerInfoSet.stream().map(ProtocolPlayerTradeInfo::playerServer).distinct().toList())
+            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
+                    new DownstreamPlayerTradeCountdownSetEvent(this.tradeId, this.countdown), server);
     }
 
     private void cancelCountdown() {
