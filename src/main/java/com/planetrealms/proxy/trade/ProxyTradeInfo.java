@@ -167,7 +167,8 @@ public class ProxyTradeInfo {
                                 return false;
                             }
                             return Boolean.TRUE.equals(ready);
-                        }))
+                        })
+                        .completeOnTimeout(false, 15L, TimeUnit.SECONDS))
                 .toList();
 
         CompletableFuture.allOf(checks.toArray(CompletableFuture[]::new)).thenRun(() -> {
@@ -181,10 +182,17 @@ public class ProxyTradeInfo {
                     this.broadcastCancellation(new UUID(0L, 0L));
                 } else {
                     this.phase = Phase.COMPLETED;
-                    for (ProtocolPlayerTradeInfo player : this.playerInfoSet)
-                        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
-                                new DownstreamPlayerTradeSuccessEvent(this.tradeId, player.playerId(), finalState),
-                                player.playerServer());
+                    for (ProtocolPlayerTradeInfo player : this.playerInfoSet) {
+                        try {
+                            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
+                                    new DownstreamPlayerTradeSuccessEvent(this.tradeId, player.playerId(), finalState),
+                                    player.playerServer());
+                        } catch (Exception ex) {
+                            DEBUG_LOGGER.error(DebugSourceImpl.PLAYER_TRADE,
+                                    "Failed to notify " + player.playerServer() + " of committed trade " + this.tradeId,
+                                    ex);
+                        }
+                    }
                 }
                 INSTANCE.getProxyTradeManager().remove(this.tradeId);
             }
@@ -192,9 +200,15 @@ public class ProxyTradeInfo {
     }
 
     private void broadcastCancellation(UUID cancelledBy) {
-        for (String server : this.playerInfoSet.stream().map(ProtocolPlayerTradeInfo::playerServer).distinct().toList())
-            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
-                    new DownstreamPlayerTradeCancelledEvent(this.tradeId, cancelledBy), server);
+        for (String server : this.playerInfoSet.stream().map(ProtocolPlayerTradeInfo::playerServer).distinct().toList()) {
+            try {
+                INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
+                        new DownstreamPlayerTradeCancelledEvent(this.tradeId, cancelledBy), server);
+            } catch (Exception ex) {
+                DEBUG_LOGGER.error(DebugSourceImpl.PLAYER_TRADE,
+                        "Failed to notify " + server + " of cancelled trade " + this.tradeId, ex);
+            }
+        }
     }
 
     private void broadcastCountdown() {
