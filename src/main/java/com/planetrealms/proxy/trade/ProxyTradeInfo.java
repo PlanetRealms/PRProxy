@@ -112,7 +112,9 @@ public class ProxyTradeInfo {
         return this.offers.containsKey(playerId) && this.cancelInternal(playerId);
     }
 
-    /** Cancel trades involving a stopped backend and notify surviving participants. */
+    /**
+     * Cancel trades involving a stopped backend and notify surviving participants.
+     */
     public synchronized boolean cancelForServer(String serverId) {
         return this.playerInfoSet.stream().anyMatch(info -> info.playerServer().equals(serverId))
                 && this.cancelInternal(new UUID(0L, 0L));

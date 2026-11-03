@@ -27,7 +27,6 @@ public class UpstreamServerShutdownListener implements ProtocolEventSubscriber<U
         this.proxyTradeManager.getValues().stream()
                 .filter(tradeInfo -> tradeInfo.cancelForServer(serverId))
                 .map(tradeInfo -> tradeInfo.getTradeId())
-                .toList()
                 .forEach(this.proxyTradeManager::remove);
     }
 }
