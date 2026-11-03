@@ -39,8 +39,12 @@ public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHist
             return false;
 
         this.addToCache(history.getAuctionId(), history);
-        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .post(new DownstreamAuctionHistoryUpsertEvent(history.toProtocol()));
+        try {
+            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                    .post(new DownstreamAuctionHistoryUpsertEvent(history.toProtocol()));
+        } catch (Exception ex) {
+            INSTANCE.getLogger().error("Unable to broadcast history addition {} (resync on startup)", history.getAuctionId(), ex);
+        }
         return true;
     }
 
@@ -63,8 +67,12 @@ public class AuctionHistoryManager extends MongoDataMapManager<UUID, AuctionHist
                     continue;
 
                 this.removeFromCache(item.getAuctionId());
-                INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                        .post(new DownstreamAuctionHistoryRemoveEvent(item.getAuctionId()));
+                try {
+                    INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                            .post(new DownstreamAuctionHistoryRemoveEvent(item.getAuctionId()));
+                } catch (Exception ex) {
+                    INSTANCE.getLogger().error("Unable to broadcast history removal {}", item.getAuctionId(), ex);
+                }
             } catch (Exception ex) {
                 INSTANCE.getLogger().error("Unable to expire auction history {}", item.getAuctionId(), ex);
             }
