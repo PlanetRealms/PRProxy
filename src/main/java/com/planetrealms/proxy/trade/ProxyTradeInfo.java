@@ -13,6 +13,7 @@ import com.planetrealms.protocol.trade.ProtocolTradeSnapshot;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.proxy.ProtocolEventBusType;
 import com.velocitypowered.api.scheduler.ScheduledTask;
+import lombok.Getter;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
@@ -33,6 +34,7 @@ public class ProxyTradeInfo {
 
     private enum Phase {OPEN, PREPARING, CANCELLED, COMPLETED}
 
+    @Getter
     private final UUID tradeId;
     private final Set<ProtocolPlayerTradeInfo> playerInfoSet;
     private final Map<UUID, Offer> offers = new LinkedHashMap<>();
@@ -107,12 +109,22 @@ public class ProxyTradeInfo {
     }
 
     public synchronized boolean cancel(UUID playerId) {
-        if ((this.phase != Phase.OPEN && this.phase != Phase.PREPARING) || !this.offers.containsKey(playerId))
+        return this.offers.containsKey(playerId) && this.cancelInternal(playerId);
+    }
+
+    /** Cancel trades involving a stopped backend and notify surviving participants. */
+    public synchronized boolean cancelForServer(String serverId) {
+        return this.playerInfoSet.stream().anyMatch(info -> info.playerServer().equals(serverId))
+                && this.cancelInternal(new UUID(0L, 0L));
+    }
+
+    private boolean cancelInternal(UUID cancelledBy) {
+        if (this.phase != Phase.OPEN && this.phase != Phase.PREPARING)
             return false;
 
         this.phase = Phase.CANCELLED;
         this.cancelCountdown();
-        this.broadcastCancellation(playerId);
+        this.broadcastCancellation(cancelledBy);
         return true;
     }
 
