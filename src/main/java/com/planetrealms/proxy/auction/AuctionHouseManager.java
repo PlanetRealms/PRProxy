@@ -29,10 +29,10 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
  * The only writer for the shared auctions collection.
  * Expired items stay in the collection until claimed or the collection-bin deadline passes.
  */
-public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseItem> {
+public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseDocument> {
 
     public AuctionHouseManager(@NotNull Datastore datastore) {
-        super(CacheBuilder.newBuilder().build(), datastore, AuctionHouseItem.class, uuid -> uuid);
+        super(CacheBuilder.newBuilder().build(), datastore, AuctionHouseDocument.class, uuid -> uuid);
     }
 
     @Override
@@ -46,7 +46,7 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
     }
 
     public @NotNull List<ProtocolAuctionItem> snapshot() {
-        return this.getValues().stream().map(AuctionHouseItem::toProtocol).toList();
+        return this.getValues().stream().map(AuctionHouseDocument::toProtocol).toList();
     }
 
     public boolean createListing(@NotNull ProtocolAuctionItem data) {
@@ -59,7 +59,7 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
                 .filter(Filters.eq("_id", data.auctionId())).first() != null)
             return false;
 
-        final AuctionHouseItem item = AuctionHouseItem.fromProtocol(data);
+        final AuctionHouseItem item = AuctionHouseDocument.fromProtocol(data);
         if (!this.saveValue(item))
             return false;
 
@@ -69,7 +69,7 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
     }
 
     public boolean removeListing(@NotNull UUID auctionId, @NotNull UUID sellerId) {
-        final AuctionHouseItem item = this.getFromCache(auctionId);
+        final AuctionHouseDocument item = this.getFromCache(auctionId);
         if (item == null || !item.getSellerId().equals(sellerId))
             return false;
 
@@ -87,7 +87,7 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
 
     public boolean purchase(@NotNull UUID auctionId, @NotNull UUID buyerId,
                             @NotNull AuctionHistoryManager historyManager) {
-        final AuctionHouseItem item = this.getFromCache(auctionId);
+        final AuctionHouseDocument item = this.getFromCache(auctionId);
         if (item == null || item.getSellerId().equals(buyerId) || item.isExpired())
             return false;
 
@@ -101,7 +101,7 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
         this.removeFromCache(auctionId);
         this.broadcastRemove(auctionId);
 
-        if (historyManager.createHistory(item, buyerId))
+        if (historyManager.createHistory(item.toItem(), buyerId))
             return true;
 
         // A history write failure must not silently consume the item. Restore the listing.
@@ -146,7 +146,7 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
 
     public void expireItems() {
         final long now = System.currentTimeMillis();
-        for (AuctionHouseItem item : this.getValues()) {
+        for (AuctionHouseDocument item : this.getValues()) {
             if (item.getExpireTimestamp() > now)
                 continue;
 
@@ -163,7 +163,7 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
                     continue;
                 }
 
-                final AuctionHouseItem expired = this.getDatastore().find(this.getEntityClass())
+                final AuctionHouseDocument expired = this.getDatastore().find(this.getEntityClass())
                         .filter(Filters.eq("_id", item.getAuctionId()), Filters.ne("expired", true),
                                 Filters.lte("expireTimestamp", now))
                         .modify(new ModifyOptions().returnDocument(ReturnDocument.AFTER),
@@ -180,7 +180,7 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
         }
     }
 
-    private void broadcastUpsert(@NotNull AuctionHouseItem item) {
+    private void broadcastUpsert(@NotNull AuctionHouseDocument item) {
         try {
             INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
                     .post(new DownstreamAuctionListingUpsertEvent(item.toProtocol()));
@@ -202,7 +202,7 @@ public class AuctionHouseManager extends MongoDataMapManager<UUID, AuctionHouseI
     }
 
     @Override
-    protected @NotNull UUID extractKeyFromValue(@NotNull AuctionHouseItem value) {
+    protected @NotNull UUID extractKeyFromValue(@NotNull AuctionHouseDocument value) {
         return value.getAuctionId();
     }
 }

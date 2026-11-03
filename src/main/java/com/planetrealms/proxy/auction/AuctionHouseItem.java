@@ -1,38 +1,48 @@
 package com.planetrealms.proxy.auction;
 
-import com.planetrealms.morphia.annotations.Entity;
-import com.planetrealms.morphia.annotations.Id;
 import com.planetrealms.protocol.auction.ProtocolAuctionItem;
-import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import org.jetbrains.annotations.NotNull;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNullByDefault;
 
 import java.util.UUID;
 
-/** MongoDB auction entity; the existing itemStack BSON field is already a serialized NBT string. */
-@Entity(value = "auctions")
+/** Proxy-side auction view; MongoDB mapping lives in AuctionHouseDocument. */
 @Getter
-@Setter
-@AllArgsConstructor
-@NoArgsConstructor(access = AccessLevel.PUBLIC)
+@RequiredArgsConstructor
+@NotNullByDefault
 public class AuctionHouseItem {
-    @Id
-    private @NotNull UUID auctionId;
-    private @NotNull UUID sellerId;
-    private long price;
-    private @NotNull String itemStack;
-    private long expireTimestamp;
-    private boolean expired;
+    private final ProtocolAuctionItem data;
 
-    public @NotNull ProtocolAuctionItem toProtocol() {
-        return new ProtocolAuctionItem(auctionId, sellerId, price, itemStack, expireTimestamp, expired);
+    public static AuctionHouseItem fromProtocol(ProtocolAuctionItem data) {
+        return new AuctionHouseItem(data);
     }
 
-    public static @NotNull AuctionHouseItem fromProtocol(@NotNull ProtocolAuctionItem item) {
-        return new AuctionHouseItem(item.auctionId(), item.sellerId(), item.price(),
-                item.itemNbt(), item.expireTimestamp(), item.expired());
+    public ProtocolAuctionItem toProtocol() {
+        return this.data;
+    }
+
+    public UUID getAuctionId() {
+        return this.data.auctionId();
+    }
+
+    public UUID getSellerId() {
+        return this.data.sellerId();
+    }
+
+    public long getPrice() {
+        return this.data.price();
+    }
+
+    public String getItemStack() {
+        return this.data.itemNbt();
+    }
+
+    public long getExpireTimestamp() {
+        return this.data.expireTimestamp();
+    }
+
+    public boolean isExpired() {
+        return this.data.expired();
     }
 }
