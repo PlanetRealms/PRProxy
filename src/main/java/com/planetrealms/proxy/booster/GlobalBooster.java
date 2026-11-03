@@ -28,11 +28,11 @@ public class GlobalBooster {
     private long expireTime;
 
     public ProtocolBooster toProtocol() {
-        return new ProtocolBooster(this.uuid, this.type, this.multiplier, this.startTime, this.expireTime);
+        return new ProtocolBooster(this.uuid, com.planetrealms.protocol.booster.BoosterType.valueOf(this.type), this.multiplier, this.startTime, this.expireTime);
     }
 
     public static GlobalBooster fromProtocol(ProtocolBooster booster) {
-        return new GlobalBooster(booster.uuid(), booster.type(), booster.multiplier(),
-                booster.startTime(), booster.expireTime());
+        return new GlobalBooster(booster.getUuid(), booster.getType().name(), booster.getMultiplier(),
+                booster.getStartTime(), booster.getExpireTime());
     }
 }

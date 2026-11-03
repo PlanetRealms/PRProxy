@@ -40,19 +40,19 @@ public class GlobalBoosterManager extends MongoDataMapManager<UUID, GlobalBooste
     }
 
     public boolean addBooster(ProtocolBooster data) {
-        if (data.type().isBlank() || !Float.isFinite(data.multiplier()) || data.multiplier() <= 0
-                || data.startTime() < 0 || (data.expireTime() != -1 && data.expireTime() <= data.startTime()))
+        if (data.getType() == null || !Float.isFinite(data.getMultiplier()) || data.getMultiplier() <= 0
+                || data.getStartTime() < 0 || (data.getExpireTime() != -1 && data.getExpireTime() <= data.getStartTime()))
             return false;
 
         if (this.getDatastore().find(this.getEntityClass())
-                .filter(Filters.eq("_id", data.uuid())).first() != null)
+                .filter(Filters.eq("_id", data.getUuid())).first() != null)
             return false;
 
         final GlobalBooster booster = GlobalBooster.fromProtocol(data);
         if (!this.saveValue(booster))
             return false;
 
-        this.addToCache(data.uuid(), booster);
+        this.addToCache(data.getUuid(), booster);
         this.broadcastUpsert(data);
         return true;
     }
@@ -97,7 +97,7 @@ public class GlobalBoosterManager extends MongoDataMapManager<UUID, GlobalBooste
             INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamGlobalBoosterUpsertEvent(booster));
         } catch (Exception ex) {
             DEBUG_LOGGER.error(DebugSourceImpl.BOOSTER,
-                    "Failed to broadcast global booster addition " + booster.uuid(), ex);
+                    "Failed to broadcast global booster addition " + booster.getUuid(), ex);
         }
     }
 
