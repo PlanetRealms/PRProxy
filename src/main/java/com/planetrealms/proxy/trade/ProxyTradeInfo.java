@@ -1,6 +1,7 @@
 package com.planetrealms.proxy.trade;
 
 import com.planetrealms.protocol.event.trade.DownstreamPlayerTradeCancelledEvent;
+import com.planetrealms.protocol.event.trade.DownstreamPlayerTradePrepareEvent;
 import com.planetrealms.protocol.event.trade.DownstreamPlayerTradeCountdownSetEvent;
 import com.planetrealms.protocol.event.trade.DownstreamPlayerTradeStateEvent;
 import com.planetrealms.protocol.event.trade.DownstreamPlayerTradeSuccessEvent;
@@ -9,6 +10,7 @@ import com.planetrealms.protocol.trade.ProtocolPlayerTradeInfo;
 import com.planetrealms.protocol.trade.ProtocolTradeItem;
 import com.planetrealms.protocol.trade.ProtocolTradeOffer;
 import com.planetrealms.protocol.trade.ProtocolTradeSnapshot;
+import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.proxy.ProtocolEventBusType;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import org.jetbrains.annotations.NotNull;
@@ -20,15 +22,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
+import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 /** Authoritative trade session. Backends only escrow assets and render replicated offers. */
 public class ProxyTradeInfo {
     private static final int MAX_ITEMS_PER_PLAYER = 45;
 
-    private enum Phase { OPEN, CANCELLED, COMPLETED }
+    private enum Phase { OPEN, PREPARING, CANCELLED, COMPLETED }
 
     private final @NotNull UUID tradeId;
     private final @NotNull Set<@NotNull ProtocolPlayerTradeInfo> playerInfoSet;
@@ -101,13 +105,11 @@ public class ProxyTradeInfo {
     }
 
     public synchronized boolean cancel(@NotNull UUID playerId) {
-        if (this.phase != Phase.OPEN || !this.offers.containsKey(playerId))
+        if ((this.phase != Phase.OPEN && this.phase != Phase.PREPARING) || !this.offers.containsKey(playerId))
             return false;
         this.phase = Phase.CANCELLED;
         this.cancelCountdown();
-        for (String server : this.playerInfoSet.stream().map(ProtocolPlayerTradeInfo::playerServer).distinct().toList())
-            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                    .postToServer(new DownstreamPlayerTradeCancelledEvent(this.tradeId, playerId), server);
+        this.broadcastCancellation(playerId);
         return true;
     }
 
@@ -136,19 +138,63 @@ public class ProxyTradeInfo {
                 if (this.phase != Phase.OPEN || !this.offers.values().stream().allMatch(value -> value.accepted))
                     return;
                 if (--this.countdown <= 0) {
-                    this.phase = Phase.COMPLETED;
+                    this.phase = Phase.PREPARING;
                     this.cancelCountdown();
-                    final ProtocolTradeSnapshot finalState = this.snapshot(true);
-                    for (ProtocolPlayerTradeInfo info : this.playerInfoSet)
-                        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
-                                new DownstreamPlayerTradeSuccessEvent(this.tradeId, info.playerId(), finalState),
-                                info.playerServer());
-                    INSTANCE.getProxyTradeManager().remove(this.tradeId);
+                    this.prepareSettlement(this.snapshot(true));
                     return;
                 }
                 this.broadcastCountdown();
             }
         }).repeat(1L, TimeUnit.SECONDS).schedule();
+    }
+
+    /**
+     * The proxy coordinates the transaction, but cannot access the actual Bukkit inventories.
+     * Both authoritative backends must confirm that their reserved assets still match the
+     * frozen offer before any success notification may be sent.
+     */
+    private void prepareSettlement(ProtocolTradeSnapshot finalState) {
+        final List<CompletableFuture<Boolean>> checks = this.playerInfoSet.stream()
+                .map(player -> INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
+                        .postToServerAndWaitForResponse(
+                                new DownstreamPlayerTradePrepareEvent(this.tradeId, player.playerId(), finalState),
+                                player.playerServer()
+                        )
+                        .handle((ready, ex) -> {
+                            if (ex != null) {
+                                DEBUG_LOGGER.error(DebugSourceImpl.PLAYER_TRADE,
+                                        "Failed to verify trade escrow for player " + player.playerId(), ex);
+                                return false;
+                            }
+                            return Boolean.TRUE.equals(ready);
+                        }))
+                .toList();
+
+        CompletableFuture.allOf(checks.toArray(CompletableFuture[]::new)).thenRun(() -> {
+            synchronized (this) {
+                if (this.phase != Phase.PREPARING)
+                    return;
+
+                if (checks.stream().anyMatch(check -> !check.join())) {
+                    this.phase = Phase.CANCELLED;
+                    // No player initiated this cancellation; use a sentinel ID.
+                    this.broadcastCancellation(new UUID(0L, 0L));
+                } else {
+                    this.phase = Phase.COMPLETED;
+                    for (ProtocolPlayerTradeInfo player : this.playerInfoSet)
+                        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
+                                new DownstreamPlayerTradeSuccessEvent(this.tradeId, player.playerId(), finalState),
+                                player.playerServer());
+                }
+                INSTANCE.getProxyTradeManager().remove(this.tradeId);
+            }
+        });
+    }
+
+    private void broadcastCancellation(UUID cancelledBy) {
+        for (String server : this.playerInfoSet.stream().map(ProtocolPlayerTradeInfo::playerServer).distinct().toList())
+            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
+                    new DownstreamPlayerTradeCancelledEvent(this.tradeId, cancelledBy), server);
     }
 
     private void broadcastCountdown() {
