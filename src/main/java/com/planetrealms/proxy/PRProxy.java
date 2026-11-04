@@ -9,7 +9,6 @@ import com.planetrealms.proxy.announcement.AnnouncementTask;
 import com.planetrealms.proxy.auction.AuctionHouseManager;
 import com.planetrealms.proxy.auction.history.AuctionHistoryManager;
 import com.planetrealms.proxy.booster.GlobalBoosterManager;
-import com.velocitypowered.api.scheduler.ScheduledTask;
 import com.planetrealms.proxy.cmd.CommandForwardsManager;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.player.connection.queue.PlayerConnectionQueueManager;
@@ -101,9 +100,6 @@ public class PRProxy implements PRProtocolPlatform {
     private AuctionHouseManager auctionHouseManager;
     private AuctionHistoryManager auctionHistoryManager;
     private GlobalBoosterManager globalBoosterManager;
-    private ScheduledTask auctionExpiryTask;
-    private ScheduledTask auctionHistoryExpiryTask;
-    private ScheduledTask boosterExpiryTask;
     private ProxyTradeManager proxyTradeManager;
 
     @Inject
@@ -199,9 +195,6 @@ public class PRProxy implements PRProtocolPlatform {
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
         this.announcementTask.stop();
-        if (this.auctionExpiryTask != null) this.auctionExpiryTask.cancel();
-        if (this.auctionHistoryExpiryTask != null) this.auctionHistoryExpiryTask.cancel();
-        if (this.boosterExpiryTask != null) this.boosterExpiryTask.cancel();
         this.proxyPlayerManager.saveAction();
 
         try {

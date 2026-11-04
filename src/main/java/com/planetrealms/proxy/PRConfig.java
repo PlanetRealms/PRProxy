@@ -27,11 +27,9 @@ public class PRConfig extends ConfigPropertyClass {
 
     public static class AuctionHouse {
         /** Milliseconds an expired auction remains claimable. */
-        public static final ConfigProperty<Long> COLLECTION_BIN_TIME =
-                new ConfigProperty<>(Long.class, "auction-house", "collection-bin-time");
+        public static final ConfigProperty<Long> COLLECTION_BIN_TIME = new ConfigProperty<>(Long.class, "auction-house", "collection-bin-time");
         /** Milliseconds to retain completed auction history. */
-        public static final ConfigProperty<Long> KEEP_HISTORY_TIME =
-                new ConfigProperty<>(Long.class, "auction-house", "keep-history-time");
+        public static final ConfigProperty<Long> KEEP_HISTORY_TIME = new ConfigProperty<>(Long.class, "auction-house", "keep-history-time");
     }
 
     public static class MongoDB {
