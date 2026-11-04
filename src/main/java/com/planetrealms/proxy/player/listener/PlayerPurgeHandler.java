@@ -1,5 +1,8 @@
 package com.planetrealms.proxy.player.listener;
 
+import com.planetrealms.protocol.annotation.PRNotificationListener;
+import com.planetrealms.protocol.communication.NotificationHandler;
+
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.planetrealms.commons.utils.ColorUtils;
 import com.planetrealms.protocol.communication.player.PlayerPurgeNotification;
@@ -10,10 +13,12 @@ import java.util.UUID;
 
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
-public class PlayerPurgeHandler  {
+@PRNotificationListener(PlayerPurgeNotification.class)
+public class PlayerPurgeHandler implements NotificationHandler<PlayerPurgeNotification> {
     private final ProxyServer server = INSTANCE.getServer();
     private final PRProxyPlayerManager playerManager = INSTANCE.getProxyPlayerManager();
 
+    @Override
     public void handle(@NotNull PlayerPurgeNotification event) {
         final UUID playerId = event.getPlayerId();
 

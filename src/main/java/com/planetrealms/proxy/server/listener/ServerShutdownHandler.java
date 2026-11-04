@@ -1,5 +1,8 @@
 package com.planetrealms.proxy.server.listener;
 
+import com.planetrealms.protocol.annotation.PRNotificationListener;
+import com.planetrealms.protocol.communication.NotificationHandler;
+
 import com.planetrealms.protocol.communication.server.ServerShutdownNotification;
 import com.planetrealms.proxy.planet.ProxyPlanetManager;
 import com.planetrealms.proxy.server.downstream.GameServerIndexes;
@@ -10,11 +13,13 @@ import org.jetbrains.annotations.NotNull;
 
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
-public class ServerShutdownHandler  {
+@PRNotificationListener(ServerShutdownNotification.class)
+public class ServerShutdownHandler implements NotificationHandler<ServerShutdownNotification> {
     private final ProxyPlanetManager proxyPlanetManager = INSTANCE.getProxyPlanetManager();
     private final ProxyTradeManager proxyTradeManager = INSTANCE.getProxyTradeManager();
     private final GameServerManager gameServerManager = INSTANCE.getGameServerManager();
 
+    @Override
     public void handle(@NotNull ServerShutdownNotification event) {
         final String serverId = event.getOriginInstanceId();
         this.gameServerManager.updateByKey(serverId, GameServerIndexes.SERVER_STATUS_INDEX, GameServerStatus.SHUTDOWN);

@@ -40,7 +40,7 @@ import com.planetrealms.protocol.PRProtocolPlatform;
 import com.planetrealms.protocol.annotation.reflection.PRAnnotationsReflection;
 import com.planetrealms.protocol.communication.server.ServerInfoRefreshNotification;
 import com.planetrealms.protocol.communication.ProxyCommunicator;
-import com.planetrealms.proxy.communication.ProxyCommunicationHandlers;
+import com.planetrealms.protocol.annotation.reflection.PRCommunicationReflection;
 import com.planetrealms.protocol.gson.GsonFactory;
 import com.planetrealms.protocol.server.ProtocolServerType;
 import com.planetrealms.proxy.PRConfig.MongoDB;
@@ -150,8 +150,12 @@ public class PRProxy implements PRProtocolPlatform {
         this.loadData();
 
         // All handlers and managers must exist before the RabbitMQ consumer is started.
-        ProxyCommunicationHandlers.register(this.communicator);
-        PRAnnotationsReflection.registerListeners(this, this.getClass().getPackageName());
+        PRCommunicationReflection.registerProxy(
+                this.getClass().getClassLoader(),
+                this.getClass().getPackageName(),
+                this.communicator
+        );
+        PRAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
         try {
             this.communicator.startListening(this.communicationQueueName);
         } catch (IOException e) {
