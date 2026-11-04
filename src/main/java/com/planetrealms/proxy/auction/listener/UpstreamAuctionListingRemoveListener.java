@@ -16,7 +16,13 @@ public class UpstreamAuctionListingRemoveListener implements ProtocolRPCEventSub
     @Override
     public CompletableFuture<RPCResponse<?>> onEventInternal(UpstreamAuctionListingRemoveEvent event) {
         return CompletableFuture.supplyAsync(() ->
-                RPCResponse.forEvent(event, INSTANCE.getAuctionHouseManager().removeListing(event.getAuctionId(), event.getSellerId()))
+                RPCResponse.forEvent(
+                        event,
+                        INSTANCE.getAuctionHouseManager().removeListing(
+                                event.getAuctionId(),
+                                event.getSellerId()
+                        )
+                )
         );
     }
 }

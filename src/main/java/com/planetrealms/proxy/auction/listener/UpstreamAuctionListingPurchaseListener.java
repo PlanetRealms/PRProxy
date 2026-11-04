@@ -16,7 +16,14 @@ public class UpstreamAuctionListingPurchaseListener implements ProtocolRPCEventS
     @Override
     public CompletableFuture<RPCResponse<?>> onEventInternal(UpstreamAuctionListingPurchaseEvent event) {
         return CompletableFuture.supplyAsync(() ->
-                RPCResponse.forEvent(event, INSTANCE.getAuctionHouseManager().purchase(event.getAuctionId(), event.getBuyerId(), INSTANCE.getAuctionHistoryManager()))
+                RPCResponse.forEvent(
+                        event,
+                        INSTANCE.getAuctionHouseManager().purchase(
+                                event.getAuctionId(),
+                                event.getBuyerId(),
+                                INSTANCE.getAuctionHistoryManager()
+                        )
+                )
         );
     }
 }

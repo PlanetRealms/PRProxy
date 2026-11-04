@@ -17,8 +17,10 @@ public class UpstreamAuctionExpiredItemsClaimListener implements ProtocolRPCEven
     @Override
     public CompletableFuture<RPCResponse<?>> onEventInternal(UpstreamAuctionExpiredItemsClaimEvent event) {
         return CompletableFuture.supplyAsync(() ->
-                RPCResponse.forEvent(event,
-                        INSTANCE.getAuctionHouseManager().claimExpiredItems(event.getSellerId(), event.getAuctionIds()))
+                RPCResponse.forEvent(
+                        event,
+                        INSTANCE.getAuctionHouseManager().claimExpiredItems(event.getSellerId(), event.getAuctionIds())
+                )
         );
     }
 }

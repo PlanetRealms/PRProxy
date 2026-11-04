@@ -85,8 +85,7 @@ public class AuctionHouseManager extends ProtocolMongoDataMapManager<UUID, Aucti
         return true;
     }
 
-    public boolean purchase(UUID auctionId, UUID buyerId,
-                            AuctionHistoryManager historyManager) {
+    public boolean purchase(UUID auctionId, UUID buyerId, AuctionHistoryManager historyManager) {
         final AuctionHouseItem item = this.getFromCache(auctionId);
         if (item == null || item.getSellerId().equals(buyerId) || item.isExpired())
             return false;
