@@ -151,7 +151,7 @@ public class PRProxy implements PRProtocolPlatform {
 
         // All handlers and managers must exist before the RabbitMQ consumer is started.
         ProxyCommunicationHandlers.register(this.communicator);
-        PRAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
+        PRAnnotationsReflection.registerListeners(this, this.getClass().getPackageName());
         try {
             this.communicator.startListening(this.communicationQueueName);
         } catch (IOException e) {

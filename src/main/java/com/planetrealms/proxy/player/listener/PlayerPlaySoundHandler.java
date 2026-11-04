@@ -15,7 +15,7 @@ public class PlayerPlaySoundHandler  {
                         .ifPresentOrElse(
                                 player -> event.getSound().play(player),
                                 () -> PRProxy.DEBUG_LOGGER.error(
-                                        DebugSourceImpl.PROTOCOL_EVENTS,
+                                        DebugSourceImpl.PLAYER_DATA,
                                         "Could not play sound for proxy player " + playerId + " - player not found!"
                                 )
                         )

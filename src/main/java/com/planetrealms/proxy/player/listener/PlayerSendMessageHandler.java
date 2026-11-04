@@ -15,7 +15,7 @@ public class PlayerSendMessageHandler  {
                         .ifPresentOrElse(
                                 player -> player.sendMessage(event.getMessage()),
                                 () -> PRProxy.DEBUG_LOGGER.error(
-                                        DebugSourceImpl.PROTOCOL_EVENTS,
+                                        DebugSourceImpl.PLAYER_DATA,
                                         "Could not play message for proxy player " + playerId + " - player not found!"
                                 )
                         )
