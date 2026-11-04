@@ -1,12 +1,11 @@
 package com.planetrealms.proxy.server.downstream;
 
-import com.planetrealms.protocol.event.server.UpstreamServerPingResponseEvent;
+import com.planetrealms.protocol.communication.server.ServerPingResponseNotification;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import com.planetrealms.commons.data.DataMapManager;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
-import com.planetrealms.protocol.event.server.DownstreamServerPingEvent;
+import com.planetrealms.protocol.communication.server.ServerPingNotification;
 import com.planetrealms.proxy.PRConfig.KeepAlive;
-import com.planetrealms.proxy.ProtocolEventBusType;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
@@ -26,7 +25,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
  * <p>A server must reply within the (configurable) time to be considered active.
  * If a server doesn't reply within the time, it is removed from the server manager.</p>
  *
- * <p>A backend server needs to send a {@link UpstreamServerPingResponseEvent} as a reply.
+ * <p>A backend server needs to send a {@link ServerPingResponseNotification} as a reply.
  * When the proxy receives that event, it'll mark the CompletableFuture as complete with the value set to true.</p>
  *
  * <p>When all ping responses have been received, or time out, the task created
@@ -86,8 +85,8 @@ public class GameServerPingManager extends DataMapManager<String, CompletableFut
             }
         }));
 
-        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .post(new DownstreamServerPingEvent());
+        INSTANCE.getCommunicator()
+                .broadcast(new ServerPingNotification());
 
         final CompletableFuture<Void> all = CompletableFuture.allOf(
                 round.values().toArray(CompletableFuture[]::new)
@@ -113,7 +112,7 @@ public class GameServerPingManager extends DataMapManager<String, CompletableFut
     }
 
     /**
-     * This method is used for the {@link UpstreamServerPingResponseEvent} listener.
+     * This method is used for the {@link ServerPingResponseNotification} listener.
      *
      * @param serverId The ID of the server that responded to the ping.
      * @implNote Internal method - do not use!

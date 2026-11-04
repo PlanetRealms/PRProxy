@@ -20,8 +20,7 @@ rabbitmq:
   port: 5672
   username: guest
   password: guest
-  events-exchange:
-    SKYBLOCK: planetrealms.proxy.events
+  events-exchange: planetrealms.proxy.events
 
 balancing:
   planet:
@@ -103,6 +102,11 @@ balancing:
     # Increase it to keep planet members together more consistently. Decrease
     # it if planet members should be distributed more evenly between servers.
     planet-member-weight: 6.0
+
+# Shared across every PRSkyblock server; durations are milliseconds.
+auction-house:
+  collection-bin-time: 604800000
+  keep-history-time: 604800000
 
 mongodb:
   host: 127.0.0.1

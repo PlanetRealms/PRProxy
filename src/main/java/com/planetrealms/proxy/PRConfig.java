@@ -2,10 +2,7 @@ package com.planetrealms.proxy;
 
 import com.planetrealms.proxy.config.ConfigProperty;
 import com.planetrealms.proxy.config.ConfigPropertyClass;
-import io.leangen.geantyref.TypeToken;
-import org.spongepowered.configurate.serialize.SerializationException;
 
-import java.util.Map;
 
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
@@ -28,6 +25,13 @@ public class PRConfig extends ConfigPropertyClass {
         public static final ConfigProperty<String> EXCHANGE = new ConfigProperty<>(String.class, "test", "exchange");
     }
 
+    public static class AuctionHouse {
+        /** Milliseconds an expired auction remains claimable. */
+        public static final ConfigProperty<Long> COLLECTION_BIN_TIME = new ConfigProperty<>(Long.class, "auction-house", "collection-bin-time");
+        /** Milliseconds to retain completed auction history. */
+        public static final ConfigProperty<Long> KEEP_HISTORY_TIME = new ConfigProperty<>(Long.class, "auction-house", "keep-history-time");
+    }
+
     public static class MongoDB {
         public static final ConfigProperty<String> HOST = new ConfigProperty<>(String.class, "mongodb", "host");
         public static final ConfigProperty<Integer> PORT = new ConfigProperty<>(Integer.class, "mongodb", "port");
@@ -43,17 +47,8 @@ public class PRConfig extends ConfigPropertyClass {
         public static final ConfigProperty<Integer> PORT = new ConfigProperty<>(Integer.class, "rabbitmq", "port");
         public static final ConfigProperty<String> USERNAME = new ConfigProperty<>(String.class, "rabbitmq", "username");
         public static final ConfigProperty<String> PASSWORD = new ConfigProperty<>(String.class, "rabbitmq", "password");
-        public static final ConfigProperty<Map<ProtocolEventBusType, String>> EVENTS_EXCHANGE = new ConfigProperty<>(
-                new String[]{"rabbitmq", "events-exchange"},
-                node -> {
-                    try {
-                        return node.get(new TypeToken<>() {
-                        });
-                    } catch (SerializationException e) {
-                        throw new RuntimeException(e);
-                    }
-                }
-        );
+        public static final ConfigProperty<String> EVENTS_EXCHANGE =
+                new ConfigProperty<>(String.class, "rabbitmq", "events-exchange");
     }
 
     public static class KeepAlive {
