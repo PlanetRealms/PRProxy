@@ -1,5 +1,8 @@
 package com.planetrealms.proxy.player.connection.listener;
 
+import com.planetrealms.protocol.annotation.PRRequestListener;
+import com.planetrealms.protocol.communication.RequestHandler;
+
 import com.planetrealms.commons.utils.ColorUtils;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.server.downstream.GameServer;
@@ -21,11 +24,13 @@ import java.util.concurrent.CompletableFuture;
 import static com.planetrealms.proxy.PRProxy.DEBUG_LOGGER;
 import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
-public class PlayerRedirectRequestHandler  {
+@PRRequestListener(PlayerRedirectRequest.class)
+public class PlayerRedirectRequestHandler implements RequestHandler<PlayerRedirectRequest, String> {
     private final ProxyServer proxy = INSTANCE.getServer();
     private final PlayerConnectionRouter playerConnectionRouter = INSTANCE.getPlayerConnectionRouter();
     private final PRProxyPlayerManager playerManager = INSTANCE.getProxyPlayerManager();
 
+    @Override
     public @NotNull CompletableFuture<String> handle(@NotNull PlayerRedirectRequest event) {
         final UUID playerId = event.getPlayerId();
         final GameServerType serverType = GameServerType.fromProtocol(event.getServerRedirectType());

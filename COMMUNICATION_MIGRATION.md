@@ -23,9 +23,16 @@ No old wire compatibility is provided; migrate your backend code before running 
 - Incoming notifications: `onFromBackend(Message.class, handler)`.
 - Incoming requests: `handleFromBackend(Request.class, handler)`, returning `CompletionStage<R>`.
 
-`ProxyCommunicationHandlers.register(...)` binds all 23 production handlers explicitly.
-Handlers are plain Java classes (no `@PRRemoteListener`, no `RPCResponse` and no
-reflection-based remote listener registration).
+`PRCommunicationReflection.registerProxy(...)` discovers and registers all 23 production
+handlers through classpath reflection during startup. Each handler implements
+`NotificationHandler<E>` or `RequestHandler<Q, R>` and declares a matching
+`@PRNotificationListener` or `@PRRequestListener` annotation. Invalid direction,
+message type and response type contracts are rejected before consumption starts.
+The old manual `ProxyCommunicationHandlers` list is removed.
+
+**Dependency:** Add `PRProtocol_Reflection_Listeners.zip` to PRProtocol
+(`feature/proxy-owned-auctions`) and publish its updated artifact before compiling
+PRProxy. Do not build PRProxy against the older protocol artifact.
 
 The RabbitMQ consumer starts only after persistent auction/booster state is loaded,
 all managers exist and all handlers have been registered.
