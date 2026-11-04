@@ -9,10 +9,9 @@ import com.mongodb.client.model.ReturnDocument;
 import com.planetrealms.protocol.auction.AuctionClaimResult;
 import com.planetrealms.protocol.auction.ProtocolAuctionItem;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
-import com.planetrealms.protocol.event.auction.DownstreamAuctionListingRemoveEvent;
-import com.planetrealms.protocol.event.auction.DownstreamAuctionListingUpsertEvent;
+import com.planetrealms.protocol.communication.auction.AuctionListingRemoveNotification;
+import com.planetrealms.protocol.communication.auction.AuctionListingUpsertNotification;
 import com.planetrealms.proxy.PRConfig;
-import com.planetrealms.proxy.ProtocolEventBusType;
 import com.planetrealms.proxy.auction.history.AuctionHistoryManager;
 import org.jetbrains.annotations.NotNullByDefault;
 
@@ -203,8 +202,8 @@ public class AuctionHouseManager extends ProtocolMongoDataMapManager<UUID, Aucti
 
     private void broadcastUpsert(AuctionHouseItem item) {
         try {
-            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                    .post(new DownstreamAuctionListingUpsertEvent(item.toProtocol()));
+            INSTANCE.getCommunicator()
+                    .broadcast(new AuctionListingUpsertNotification(item.toProtocol()));
         } catch (Exception ex) {
             // Never report a committed MongoDB write as failed just because broadcast failed.
             DEBUG_LOGGER.error(
@@ -217,8 +216,8 @@ public class AuctionHouseManager extends ProtocolMongoDataMapManager<UUID, Aucti
 
     private void broadcastRemove(UUID auctionId) {
         try {
-            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                    .post(new DownstreamAuctionListingRemoveEvent(auctionId));
+            INSTANCE.getCommunicator()
+                    .broadcast(new AuctionListingRemoveNotification(auctionId));
         } catch (Exception ex) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.AUCTION_HOUSE,

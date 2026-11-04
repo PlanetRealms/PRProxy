@@ -1,17 +1,16 @@
 package com.planetrealms.proxy.trade;
 
-import com.planetrealms.protocol.event.trade.DownstreamPlayerTradeCancelledEvent;
-import com.planetrealms.protocol.event.trade.DownstreamPlayerTradePrepareEvent;
-import com.planetrealms.protocol.event.trade.DownstreamPlayerTradeCountdownSetEvent;
-import com.planetrealms.protocol.event.trade.DownstreamPlayerTradeStateEvent;
-import com.planetrealms.protocol.event.trade.DownstreamPlayerTradeSuccessEvent;
-import com.planetrealms.protocol.event.trade.UpstreamPlayerTradeMutationEvent;
+import com.planetrealms.protocol.communication.trade.PlayerTradeCancelledNotification;
+import com.planetrealms.protocol.communication.trade.PlayerTradePrepareRequest;
+import com.planetrealms.protocol.communication.trade.PlayerTradeCountdownNotification;
+import com.planetrealms.protocol.communication.trade.PlayerTradeStateNotification;
+import com.planetrealms.protocol.communication.trade.PlayerTradeSuccessNotification;
+import com.planetrealms.protocol.communication.trade.PlayerTradeMutationRequest;
 import com.planetrealms.protocol.trade.ProtocolPlayerTradeInfo;
 import com.planetrealms.protocol.trade.ProtocolTradeItem;
 import com.planetrealms.protocol.trade.ProtocolTradeOffer;
 import com.planetrealms.protocol.trade.ProtocolTradeSnapshot;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
-import com.planetrealms.proxy.ProtocolEventBusType;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -54,7 +53,7 @@ public class ProxyTradeInfo {
         return Collections.unmodifiableSet(this.offers.keySet());
     }
 
-    public synchronized ProtocolTradeSnapshot mutate(UpstreamPlayerTradeMutationEvent event) {
+    public synchronized ProtocolTradeSnapshot mutate(PlayerTradeMutationRequest event) {
         final Offer offer = this.offers.get(event.getPlayerId());
         if (this.phase != Phase.OPEN || offer == null || event.getExpectedRevision() != this.revision)
             return this.snapshot(false);
@@ -150,8 +149,8 @@ public class ProxyTradeInfo {
                 .distinct()
                 .toList()
         )
-            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                    .postToServer(new DownstreamPlayerTradeStateEvent(snapshot), server);
+            INSTANCE.getCommunicator()
+                    .notifyBackend(server, new PlayerTradeStateNotification(snapshot));
     }
 
     private void startCountdown() {
@@ -184,18 +183,15 @@ public class ProxyTradeInfo {
      */
     private void prepareSettlement(ProtocolTradeSnapshot finalState) {
         final List<CompletableFuture<Boolean>> checks = this.playerInfoSet.stream()
-                .map(player -> INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                        .postToServerAndWaitForResponse(
-                                new DownstreamPlayerTradePrepareEvent(this.tradeId, player.playerId(), finalState),
-                                player.playerServer()
-                        )
+                .map(player -> INSTANCE.getCommunicator()
+                        .requestBackend(player.playerServer(), new PlayerTradePrepareRequest(this.tradeId, player.playerId(), finalState))
                         .handle((ready, ex) -> {
                             if (ex != null) {
                                 DEBUG_LOGGER.error(DebugSourceImpl.PLAYER_TRADE,
                                         "Failed to verify trade escrow for player " + player.playerId(), ex);
                                 return false;
                             }
-                            return ready;
+                            return Boolean.TRUE.equals(ready);
                         })
                         .completeOnTimeout(false, 15L, TimeUnit.SECONDS))
                 .toList();
@@ -213,10 +209,7 @@ public class ProxyTradeInfo {
                     this.phase = Phase.COMPLETED;
                     for (ProtocolPlayerTradeInfo player : this.playerInfoSet) {
                         try {
-                            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
-                                    new DownstreamPlayerTradeSuccessEvent(this.tradeId, player.playerId(), finalState),
-                                    player.playerServer()
-                            );
+                            INSTANCE.getCommunicator().notifyBackend(player.playerServer(), new PlayerTradeSuccessNotification(this.tradeId, player.playerId(), finalState));
                         } catch (Exception ex) {
                             DEBUG_LOGGER.error(DebugSourceImpl.PLAYER_TRADE,
                                     "Failed to notify " + player.playerServer() + " of committed trade " + this.tradeId,
@@ -232,10 +225,7 @@ public class ProxyTradeInfo {
     private void broadcastCancellation(UUID cancelledBy) {
         for (String server : this.playerInfoSet.stream().map(ProtocolPlayerTradeInfo::playerServer).distinct().toList()) {
             try {
-                INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
-                        new DownstreamPlayerTradeCancelledEvent(this.tradeId, cancelledBy),
-                        server
-                );
+                INSTANCE.getCommunicator().notifyBackend(server, new PlayerTradeCancelledNotification(this.tradeId, cancelledBy));
             } catch (Exception ex) {
                 DEBUG_LOGGER.error(
                         DebugSourceImpl.PLAYER_TRADE,
@@ -252,10 +242,7 @@ public class ProxyTradeInfo {
                 .distinct()
                 .toList()
         )
-            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).postToServer(
-                    new DownstreamPlayerTradeCountdownSetEvent(this.tradeId, this.countdown),
-                    server
-            );
+            INSTANCE.getCommunicator().notifyBackend(server, new PlayerTradeCountdownNotification(this.tradeId, this.countdown));
     }
 
     private void cancelCountdown() {

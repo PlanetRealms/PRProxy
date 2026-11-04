@@ -29,22 +29,18 @@ import com.planetrealms.commons.PRCommons;
 import com.planetrealms.commons.file.FileLoader;
 import com.planetrealms.commons.logger.DebugLevel;
 import com.planetrealms.commons.mongo.MongoHandler;
-import com.planetrealms.event.EventSubscriber;
 import com.planetrealms.event.EventSubscription;
 import com.planetrealms.event.bus.EventBus;
-import com.planetrealms.event.bus.SimpleEventBus;
-import com.planetrealms.event.impl.rabbitmq.RabbitEventBus;
+import com.planetrealms.event.impl.rabbitmq.RabbitMessageBus;
 import com.planetrealms.event.impl.rabbitmq.RabbitManager;
-import com.planetrealms.event.registry.EventRegistry;
-import com.planetrealms.event.registry.SimpleEventRegistry;
 import com.planetrealms.morphia.Datastore;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.protocol.PRProtocol;
 import com.planetrealms.protocol.PRProtocolPlatform;
 import com.planetrealms.protocol.annotation.reflection.PRAnnotationsReflection;
-import com.planetrealms.protocol.event.ProtocolEvent;
-import com.planetrealms.protocol.event.ProtocolEventBus;
-import com.planetrealms.protocol.event.server.DownstreamServerInfoRequestEvent;
+import com.planetrealms.protocol.communication.server.ServerInfoRefreshNotification;
+import com.planetrealms.protocol.communication.ProxyCommunicator;
+import com.planetrealms.proxy.communication.ProxyCommunicationHandlers;
 import com.planetrealms.protocol.gson.GsonFactory;
 import com.planetrealms.protocol.server.ProtocolServerType;
 import com.planetrealms.proxy.PRConfig.MongoDB;
@@ -81,8 +77,8 @@ public class PRProxy implements PRProtocolPlatform {
     private final Path dataDir;
     private final Logger logger;
     private final DataSavingManager dataSavingManager = new DataSavingManager(10, Duration.ofSeconds(1));
-    private final EventRegistry<ProtocolEvent> localEventRegistry = new SimpleEventRegistry<>(ProtocolEvent.class);
-    private final Map<ProtocolEventBusType, ProtocolEventBus> eventBusMap = new EnumMap<>(ProtocolEventBusType.class);
+    private ProxyCommunicator communicator;
+    private String communicationQueueName;
     private PRSounds sounds;
     private AnnouncementTask announcementTask;
     private CommandForwardsManager commandForwardsManager;
@@ -99,7 +95,6 @@ public class PRProxy implements PRProtocolPlatform {
     private final Set<ExecutableCommand<?, ?>> commands = new HashSet<>();
     private final Set<Object> listeners = new HashSet<>();
     private RabbitManager rabbitManager;
-    private EventBus<ProtocolEvent> localEventBus;
     private CodecRegistry codecRegistry;
     private Datastore mongoDatastore;
     private PRProxyPlayerManager proxyPlayerManager;
@@ -153,11 +148,19 @@ public class PRProxy implements PRProtocolPlatform {
 
         // Load persistent auction state before accepting any startup snapshots or requests.
         this.loadData();
+
+        // All handlers and managers must exist before the RabbitMQ consumer is started.
+        ProxyCommunicationHandlers.register(this.communicator);
         PRAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
+        try {
+            this.communicator.startListening(this.communicationQueueName);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to start proxy communication", e);
+        }
         this.startTasks();
 
-        // request info from running servers
-        this.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamServerInfoRequestEvent());
+        // Request fresh state from backends already running when the proxy starts.
+        this.communicator.broadcast(new ServerInfoRefreshNotification());
 
 
         System.out.println("IS TEST ENABLED = " + PRConfig.Test.ENABLED.get());
@@ -230,53 +233,49 @@ public class PRProxy implements PRProtocolPlatform {
                 RabbitMQ.PORT.get(),
                 () -> server.shutdown(Component.text("Lost connection to message broker"))
         );
-
         this.rabbitManager.initializeConnection();
 
         final EventBus.EventExceptionHandler exceptionHandler = new EventBus.EventExceptionHandler() {
             @Override
-            public <E> void eventExceptionCaught(@NotNull EventBus<? super E> eventBus, @NotNull EventSubscription<? super E, ?> eventSubscription, @NotNull E e, @NotNull Throwable throwable) {
-                DEBUG_LOGGER.error(DebugSourceImpl.RABBITMQ,
-                        String.format(
-                                "Error dispatching event: %s to subscriber: %s",
-                                e.getClass().getName(),
-                                eventSubscription.subscriber().getClass().getName()
-                        ),
+            public <E> void eventExceptionCaught(
+                    @NotNull EventBus<? super E> eventBus,
+                    @NotNull EventSubscription<? super E, ?> subscription,
+                    @NotNull E event,
+                    @NotNull Throwable throwable
+            ) {
+                DEBUG_LOGGER.error(
+                        DebugSourceImpl.RABBITMQ,
+                        "Error handling notification " + event.getClass().getName()
+                                + " in " + subscription.subscriber().getClass().getName(),
                         throwable
                 );
             }
         };
 
-        this.commands.addAll(PRAnnotationsReflection.registerCommands(this.getClass().getClassLoader(), this.getClass().getPackageName()));
+        this.commands.addAll(PRAnnotationsReflection.registerCommands(
+                this.getClass().getClassLoader(), this.getClass().getPackageName()
+        ));
 
-        this.localEventBus = new SimpleEventBus<>(localEventRegistry, exceptionHandler);
-
-        for (ProtocolEventBusType busType : ProtocolEventBusType.values())
-            this.registerEventBus(busType, exceptionHandler);
-    }
-
-    private void registerEventBus(ProtocolEventBusType busType, EventBus.EventExceptionHandler exceptionHandler) {
-        final String exchange = RabbitMQ.EVENTS_EXCHANGE.get().get(busType);
-        if (exchange == null)
-            throw new IllegalStateException("RabbitMQ exchange for " + busType.name() + " is not configured.");
+        final String exchange = RabbitMQ.EVENTS_EXCHANGE.get();
+        if (exchange == null || exchange.isBlank())
+            throw new IllegalStateException("Proxy communication exchange is not configured");
 
         try {
             final Channel channel = this.rabbitManager.createChannel();
-            final ProtocolEventBus eventBus = new ProtocolEventBus(exchange, this.gson, channel, this.serverId, this.localEventBus, this.localEventRegistry);
-
-            final String queueName = this.serverId + "." + busType.getQueueNameSuffix();
-            this.rabbitManager.declareAndBindEphemeralQueue(queueName, exchange, 10000L, RabbitEventBus.BROADCAST_KEY, serverId);
-            eventBus.startListening(queueName);
-
-            this.eventBusMap.put(busType, eventBus);
+            this.communicationQueueName = this.serverId + ".proxy.events";
+            this.rabbitManager.declareAndBindEphemeralQueue(
+                    this.communicationQueueName,
+                    exchange,
+                    10_000L,
+                    RabbitMessageBus.BROADCAST_KEY,
+                    this.serverId
+            );
+            this.communicator = new ProxyCommunicator(
+                    exchange, this.gson, channel, this.serverId, exceptionHandler
+            );
         } catch (IOException e) {
-            throw new RuntimeException("Failed to initialize RabbitMQ event bus for " + busType.name(), e);
+            throw new IllegalStateException("Failed to initialize proxy communication", e);
         }
-
-    }
-
-    public @NotNull ProtocolEventBus getBus(@NotNull ProtocolEventBusType busType) {
-        return this.eventBusMap.get(busType);
     }
 
     private void startTasks() {
@@ -302,8 +301,4 @@ public class PRProxy implements PRProtocolPlatform {
         this.listeners.add(o);
     }
 
-    @Override
-    public <E extends ProtocolEvent, R> void registerRemoteListener(@NotNull Class<E> eventType, @NotNull EventSubscriber<E, R> subscriber) {
-        this.localEventRegistry.subscribe(eventType, subscriber);
-    }
 }

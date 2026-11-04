@@ -4,10 +4,9 @@ import com.planetrealms.protocol.data.ProtocolMongoDataMapManager;
 import com.planetrealms.morphia.Datastore;
 import com.planetrealms.morphia.query.filters.Filters;
 import com.planetrealms.protocol.booster.ProtocolBooster;
-import com.planetrealms.protocol.event.booster.DownstreamGlobalBoosterRemoveEvent;
-import com.planetrealms.protocol.event.booster.DownstreamGlobalBoosterUpsertEvent;
+import com.planetrealms.protocol.communication.booster.GlobalBoosterRemoveNotification;
+import com.planetrealms.protocol.communication.booster.GlobalBoosterUpsertNotification;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
-import com.planetrealms.proxy.ProtocolEventBusType;
 import org.jetbrains.annotations.NotNullByDefault;
 
 import java.util.UUID;
@@ -94,7 +93,7 @@ public class GlobalBoosterManager extends ProtocolMongoDataMapManager<UUID, Glob
 
     private void broadcastUpsert(ProtocolBooster booster) {
         try {
-            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamGlobalBoosterUpsertEvent(booster));
+            INSTANCE.getCommunicator().broadcast(new GlobalBoosterUpsertNotification(booster));
         } catch (Exception ex) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.BOOSTER,
@@ -106,7 +105,7 @@ public class GlobalBoosterManager extends ProtocolMongoDataMapManager<UUID, Glob
 
     private void broadcastRemove(UUID boosterId) {
         try {
-            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamGlobalBoosterRemoveEvent(boosterId));
+            INSTANCE.getCommunicator().broadcast(new GlobalBoosterRemoveNotification(boosterId));
         } catch (Exception ex) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.BOOSTER,

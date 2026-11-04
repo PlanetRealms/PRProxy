@@ -1,7 +1,7 @@
 package com.planetrealms.proxy.player.connection.listener;
 
 import com.planetrealms.commons.utils.ColorUtils;
-import com.planetrealms.protocol.event.planet.UpstreamPlanetLoadEvent;
+import com.planetrealms.protocol.communication.planet.PlanetLoadResult;
 import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.player.connection.PlayerConnectionRouter;
 import com.planetrealms.proxy.player.connection.queue.PlayerConnectionQueueManager;
@@ -22,9 +22,8 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.scheduler.Scheduler;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
 import com.planetrealms.protocol.annotation.PRListener;
-import com.planetrealms.protocol.event.planet.DownstreamPlanetRequestLoadEvent;
-import com.planetrealms.protocol.event.player.connection.*;
-import com.planetrealms.proxy.ProtocolEventBusType;
+import com.planetrealms.protocol.communication.planet.PlanetLoadRequest;
+import com.planetrealms.protocol.communication.player.connection.*;
 import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.player.PRProxyPlayerManager;
 import net.kyori.adventure.text.Component;
@@ -260,11 +259,8 @@ public class PlayerConnectionListener {
                                     DebugSourceImpl.PLAYER_CONNECTION,
                                     "Posting player load request event for " + playerName + " to server " + finalTargetServer
                             );
-                            return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                                    .postToServerAndWaitForResponse(
-                                            new DownstreamPlayerLoadRequestEvent(playerId, initialJoin),
-                                            finalTargetServer
-                                    );
+                            return INSTANCE.getCommunicator()
+                                    .requestBackend(finalTargetServer, new PlayerLoadRequest(playerId, initialJoin));
                         }
                 )
                 .thenCompose(result -> {
@@ -287,9 +283,9 @@ public class PlayerConnectionListener {
                                         DebugSourceImpl.PLAYER_CONNECTION,
                                         "Posting player switch server event for " + playerName + " from " + previousServer.getServerInfo().getName() + " to " + finalTargetServer
                                 );
-                                INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                                        .post(
-                                                new DownstreamPlayerSwitchServerEvent(
+                                INSTANCE.getCommunicator()
+                                        .broadcast(
+                                                new PlayerSwitchServerNotification(
                                                         playerId,
                                                         previousServer.getServerInfo().getName(),
                                                         finalTargetServer
@@ -378,17 +374,14 @@ public class PlayerConnectionListener {
                         return CompletableFuture.completedFuture((Void) null); // No need to unload from non game servers
 
                     // Tell the OLD server to save the player
-                    return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                            .postToServerAndWaitForResponse(
-                                    new DownstreamPlayerUnloadRequestEvent(player.getUniqueId(), !initialJoin),
-                                    server.getServerInfo().getName()
-                            )
+                    return INSTANCE.getCommunicator()
+                            .requestBackend(server.getServerInfo().getName(), new PlayerUnloadRequest(player.getUniqueId(), !initialJoin))
                             .thenApply(_ -> (Void) null);
                 })
                 .orElse(CompletableFuture.completedFuture(null)); // Initial join path
     }
 
-    private CompletableFuture<UpstreamPlanetLoadEvent> handlePlanetDataHandover(PRProxyPlayer proxyPlayer) {
+    private CompletableFuture<PlanetLoadResult> handlePlanetDataHandover(PRProxyPlayer proxyPlayer) {
         final UUID planetId = proxyPlayer.getPlanetId();
 
         // If no planet is needed, complete immediately
@@ -410,11 +403,8 @@ public class PlayerConnectionListener {
                 DebugSourceImpl.PLAYER_CONNECTION,
                 "Loading planet " + planetId + " for player " + proxyPlayer.getPlayerId() + " on server " + bestServer.getServerId()
         );
-        return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .postToServerAndWaitForResponse(
-                        new DownstreamPlanetRequestLoadEvent(planetId, proxyPlayer.getPlayerId()),
-                        bestServer.getServerId()
-                );
+        return INSTANCE.getCommunicator()
+                .requestBackend(bestServer.getServerId(), new PlanetLoadRequest(planetId, proxyPlayer.getPlayerId()));
     }
 
     @Subscribe
@@ -453,17 +443,14 @@ public class PlayerConnectionListener {
                     DebugSourceImpl.PLAYER_CONNECTION,
                     "Sending unload request for player " + playerId + " to server " + serverName
             );
-            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                    .postToServerAndWaitForResponse(
-                            new DownstreamPlayerUnloadRequestEvent(playerId, false),
-                            currentServer.get().getServerInfo().getName()
-                    )
+            INSTANCE.getCommunicator()
+                    .requestBackend(currentServer.get().getServerInfo().getName(), new PlayerUnloadRequest(playerId, false))
                     .thenAccept(response -> {
                         DEBUG_LOGGER.debug(
                                 DebugSourceImpl.PLAYER_CONNECTION,
-                                "Received unload response for player " + playerId + " from server " + serverName + ". Last planet ID: " + response.getLastPlanetId()
+                                "Received unload response for player " + playerId + " from server " + serverName + ". Last planet ID: " + response.lastPlanetId()
                         );
-                        this.proxyPlayerManager.unloadPlayer(playerId, gameServer, response.getLastPlanetId());
+                        this.proxyPlayerManager.unloadPlayer(playerId, gameServer, response.lastPlanetId());
                     })
                     .exceptionally(ex -> {
                         DEBUG_LOGGER.error(
@@ -477,6 +464,6 @@ public class PlayerConnectionListener {
                 DebugSourceImpl.PLAYER_CONNECTION,
                 "Posting disconnect event for player " + playerId + " to the event bus."
         );
-        INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK).post(new DownstreamPlayerDisconnectEvent(playerId, player.getUsername()));
+        INSTANCE.getCommunicator().broadcast(new PlayerDisconnectNotification(playerId, player.getUsername()));
     }
 }

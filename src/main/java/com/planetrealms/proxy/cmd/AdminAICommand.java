@@ -3,8 +3,7 @@ package com.planetrealms.proxy.cmd;
 import com.planetrealms.commons.utils.ColorUtils;
 import com.planetrealms.protocol.ai.chat.ProtocolAiChatUsageData;
 import com.planetrealms.protocol.annotation.PRCommand;
-import com.planetrealms.protocol.event.ai.DownstreamAiChatUsageRequestEvent;
-import com.planetrealms.proxy.ProtocolEventBusType;
+import com.planetrealms.protocol.communication.ai.AiChatUsageRequest;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerStatus;
 import com.velocitypowered.api.command.CommandSource;
@@ -61,11 +60,8 @@ public class AdminAICommand extends VelocityUsageCommandTree {
     }
 
     private @NotNull CompletableFuture<ServerUsageResult> requestUsage(@NotNull final GameServer server) {
-        return INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                .postToServerAndWaitForResponse(
-                        new DownstreamAiChatUsageRequestEvent(),
-                        server.getServerId()
-                )
+        return INSTANCE.getCommunicator()
+                .requestBackend(server.getServerId(), new AiChatUsageRequest())
                 .handle((usage, throwable) -> new ServerUsageResult(
                         server.getServerId(),
                         usage,

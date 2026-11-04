@@ -5,10 +5,9 @@ import com.planetrealms.morphia.Datastore;
 import com.planetrealms.morphia.query.filters.Filters;
 import com.planetrealms.protocol.auction.ProtocolAuctionHistoryItem;
 import com.planetrealms.protocol.logging.DebugSourceImpl;
-import com.planetrealms.protocol.event.auction.DownstreamAuctionHistoryRemoveEvent;
-import com.planetrealms.protocol.event.auction.DownstreamAuctionHistoryUpsertEvent;
+import com.planetrealms.protocol.communication.auction.AuctionHistoryRemoveNotification;
+import com.planetrealms.protocol.communication.auction.AuctionHistoryUpsertNotification;
 import com.planetrealms.proxy.PRConfig;
-import com.planetrealms.proxy.ProtocolEventBusType;
 import com.planetrealms.proxy.auction.AuctionHouseItem;
 import org.jetbrains.annotations.NotNullByDefault;
 
@@ -42,8 +41,8 @@ public class AuctionHistoryManager extends ProtocolMongoDataMapManager<UUID, Auc
 
         this.addToCache(history.getAuctionId(), history);
         try {
-            INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                    .post(new DownstreamAuctionHistoryUpsertEvent(history.toProtocol()));
+            INSTANCE.getCommunicator()
+                    .broadcast(new AuctionHistoryUpsertNotification(history.toProtocol()));
         } catch (Exception ex) {
             DEBUG_LOGGER.error(
                     DebugSourceImpl.AUCTION_HOUSE,
@@ -73,8 +72,8 @@ public class AuctionHistoryManager extends ProtocolMongoDataMapManager<UUID, Auc
 
                 this.removeFromCache(item.getAuctionId());
                 try {
-                    INSTANCE.getBus(ProtocolEventBusType.SKYBLOCK)
-                            .post(new DownstreamAuctionHistoryRemoveEvent(item.getAuctionId()));
+                    INSTANCE.getCommunicator()
+                            .broadcast(new AuctionHistoryRemoveNotification(item.getAuctionId()));
                 } catch (Exception ex) {
                     DEBUG_LOGGER.error(
                             DebugSourceImpl.AUCTION_HOUSE,
