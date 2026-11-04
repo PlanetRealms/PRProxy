@@ -155,7 +155,7 @@ public class PRProxy implements PRProtocolPlatform {
                 this.getClass().getPackageName(),
                 this.communicator
         );
-        PRAnnotationsReflection.registerAllListeners(this, this.getClass().getPackageName());
+        PRAnnotationsReflection.registerListeners(this, this.getClass().getPackageName());
         try {
             this.communicator.startListening(this.communicationQueueName);
         } catch (IOException e) {
