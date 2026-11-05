@@ -26,7 +26,7 @@ public final class ProxyTestInfrastructure {
         this.proxyTestBus = new RabbitMessageBus<>(
                 RabbitMessage.class, exchange, plugin.getGson(), channel, plugin.getServerId()
         );
-        ProxyTestRequestRegistrations.registerAll(this.proxyTestBus, plugin.getGson());
+        ProxyTestRequestRegistrations.registerAll(this.proxyTestBus);
 
         plugin.getRabbitManager().declareAndBindEphemeralQueue(
                 queueName,

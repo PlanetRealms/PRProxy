@@ -8,7 +8,7 @@ import com.planetrealms.proxy.player.PRProxyPlayer;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.proxy.server.downstream.GameServerType;
 import com.planetrealms.testevents.proxy.ProxyServer;
-import com.planetrealms.proxy.test.requests.SendPlayerToServerTestRequest;
+import com.planetrealms.testevents.proxy.request.SendPlayerToServerRequest;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import org.jetbrains.annotations.NotNull;
@@ -23,7 +23,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 public final class SendPlayerToServerTestHandler  {
     private final PlayerConnectionRouter playerConnectionRouter = INSTANCE.getPlayerConnectionRouter();
 
-    public @NotNull CompletableFuture<ProxyServer> handle(@NotNull SendPlayerToServerTestRequest event) {
+    public @NotNull CompletableFuture<ProxyServer> handle(@NotNull SendPlayerToServerRequest event) {
         final com.velocitypowered.api.proxy.ProxyServer server = INSTANCE.getServer();
         final Player player = server.getPlayer(event.getPlayerName()).orElse(null);
         if (player == null) {
