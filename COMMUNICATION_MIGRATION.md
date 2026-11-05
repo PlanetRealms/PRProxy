@@ -73,12 +73,19 @@ The exchange value remains the same by default.
 The `test` exchange remains separate from PRProtocol communication.
 `ProxyTestRequestRegistrations` registers three typed test RPC handlers.
 
-As `PRTestEvents` has not yet migrated, PRProxy temporarily owns three test request
-wire adapters that map the existing test event class IDs and JSON payloads onto the
-new `RPCRequest<R>` interface. **The test orchestrator still needs updating to
-the new PREvents wire headers and request protocol** for end-to-end tests to work.
+PRProxy now registers the shared `PRTestEvents-proxy` `RPCRequest<R>` classes
+directly. The three temporary proxy-owned test wire adapter classes and their
+custom message-ID deserializers have been removed. Requests use the class name
+as the message type, and PREvents handles the RPC envelopes and responses.
+
+**Dependency order:** PREvents (new `RabbitMessageBus`), PRProtocol,
+PRTestEvents PR #6, then PRProxy and PRTestOrchestrator. Refresh the local
+`PRTestEvents-proxy:0.1-SNAPSHOT` artifact before building; old RPCEvent
+artifacts are incompatible. Production `ProxyCommunicator` traffic is unchanged.
 
 ## Scope
 
-No code was changed in PREvents, PRProtocol, PRSkyblock, PRTestEvents or PRTestOrchestrator.
+This repository changes only PRProxy. The shared test request contracts are
+updated separately in PRTestEvents PR #6 and consumed by PRTestOrchestrator PR #27.
+PREvents already provides the new transport API.
 No mixed-version deployment is supported.

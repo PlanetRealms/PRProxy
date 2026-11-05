@@ -5,7 +5,7 @@ import com.planetrealms.protocol.server.ProtocolServerType;
 import com.planetrealms.proxy.PRConfig;
 import com.planetrealms.proxy.server.downstream.GameServer;
 import com.planetrealms.testevents.proxy.ProxyServer;
-import com.planetrealms.proxy.test.requests.GetPlayerServerTestRequest;
+import com.planetrealms.testevents.proxy.request.GetPlayerServerRequest;
 import com.velocitypowered.api.proxy.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -17,7 +17,7 @@ import static com.planetrealms.proxy.PRProxy.INSTANCE;
 
 public final class GetPlayerServerTestHandler  {
 
-    public @NotNull CompletableFuture<ProxyServer> handle(@NotNull GetPlayerServerTestRequest event) {
+    public @NotNull CompletableFuture<ProxyServer> handle(@NotNull GetPlayerServerRequest event) {
         final ProxyServer result = INSTANCE.getServer().getPlayer(event.getPlayerName())
                 .flatMap(Player::getCurrentServer)
                 .map(connection -> {
