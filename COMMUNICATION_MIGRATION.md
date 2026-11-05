@@ -1,91 +1,60 @@
-# PRProxy communication migration
+# PRProxy messaging
 
-Branch: `feature/proxy-owned-auctions`
+## Production traffic
 
-This update migrates PRProxy's production message traffic from the old `ProtocolEventBus`
-to PRProtocol's typed `ProxyCommunicator`, and updates its test-only traffic to
-PREvents' `RabbitMessageBus`.
+PRProxy uses the typed `ProxyCommunicator` from PRProtocol; production
+notifications and RPCs do not go through the test bus.
 
-## Required local dependencies
+- `broadcast(notification)` sends to backends.
+- `notifyBackend(backendId, notification)` targets one backend.
+- `requestBackend(backendId, request)` sends a typed RPC.
+- `onFromBackend(...)` receives backend notifications.
+- `handleFromBackend(...)` handles backend requests.
 
-This branch requires the **new PRProtocol communication package** on
-`feature/proxy-owned-auctions` and the **breaking PREvents refactor** in PR #9.
-Build/publish those dependencies first; the existing `0.1-SNAPSHOT` local artifacts
-containing the old `RabbitEventBus` API will not work.
+`PRCommunicationReflection.registerProxy(...)` discovers the production
+handlers annotated with `@PRNotificationListener` / `@PRRequestListener`.
+The production consumer starts after managers and persistent auction/booster
+state have initialized.
 
-No old wire compatibility is provided; migrate your backend code before running a mixed network.
-
-## Production API
-
-- `INSTANCE.getCommunicator().broadcast(notification)` for proxy-to-backend notifications.
-- `INSTANCE.getCommunicator().notifyBackend(id, notification)` for a single backend.
-- `INSTANCE.getCommunicator().requestBackend(id, request)` for one typed RPC.
-- Incoming notifications: `onFromBackend(Message.class, handler)`.
-- Incoming requests: `handleFromBackend(Request.class, handler)`, returning `CompletionStage<R>`.
-
-`PRCommunicationReflection.registerProxy(...)` discovers and registers all 23 production
-handlers through classpath reflection during startup. Each handler implements
-`NotificationHandler<E>` or `RequestHandler<Q, R>` and declares a matching
-`@PRNotificationListener` or `@PRRequestListener` annotation. Invalid direction,
-message type and response type contracts are rejected before consumption starts.
-The old manual `ProxyCommunicationHandlers` list is removed.
-
-**Dependency:** Add `PRProtocol_Reflection_Listeners.zip` to PRProtocol
-(`feature/proxy-owned-auctions`) and publish its updated artifact before compiling
-PRProxy. Do not build PRProxy against the older protocol artifact.
-
-The RabbitMQ consumer starts only after persistent auction/booster state is loaded,
-all managers exist and all handlers have been registered.
-
-## RabbitMQ config change
-
-The one-entry `ProtocolEventBusType.SKYBLOCK` map has been removed.
-Update any existing external `config.yml` from:
-
-```yaml
-rabbitmq:
-  events-exchange:
-    SKYBLOCK: planetrealms.proxy.events
-```
-
-to:
+Production exchange configuration:
 
 ```yaml
 rabbitmq:
   events-exchange: planetrealms.proxy.events
 ```
 
-The queue remains `proxy.proxy.events` and retains broadcast and proxy-ID routing.
-The exchange value remains the same by default.
+## Test traffic
 
-## Payload / response changes
+The test infrastructure stays on its **separate** RabbitMQ exchange
+(`test.exchange` in `config.yml`) using PREvents'
+`RabbitMessageBus<RabbitMessage>`. It is not part of the production
+`PRCommunication` hierarchy.
 
-- `PlayerUnloadRequest` now yields `PlayerUnloadResult` (a record), so its
-  planet ID is accessed with `response.lastPlanetId()`.
-- `PlanetLoadRequest` now yields `PlanetLoadResult`, not an event object.
-- Server startup returns `ServerStartupData` directly.
-- Trade/auction/booster request handlers return typed `CompletableFuture<R>` directly.
-- Notification payloads use the renamed PRProtocol communication classes
-  without `Upstream`/`Downstream` prefixes.
+PRProxy registers the following **shared PRTestEvents-proxy** request classes
+directly on the test bus:
 
-## Test infrastructure
+- `GetPlayerServerRequest`
+- `GetRegisteredServersRequest`
+- `SendPlayerToServerRequest`
 
-The `test` exchange remains separate from PRProtocol communication.
-`ProxyTestRequestRegistrations` registers three typed test RPC handlers.
+All three are `RPCRequest<R>` implementations in the
+`com.planetrealms.testevents.proxy.request` package. Request message types
+are their class names and reply types are provided by `getResponseType()`.
+PREvents handles RabbitMQ headers, correlation IDs, async handlers and typed
+replies. No proxy-specific wire adapters, `WIRE_TYPE` constants or custom
+deserializers are necessary.
 
-PRProxy now registers the shared `PRTestEvents-proxy` `RPCRequest<R>` classes
-directly. The three temporary proxy-owned test wire adapter classes and their
-custom message-ID deserializers have been removed. Requests use the class name
-as the message type, and PREvents handles the RPC envelopes and responses.
+## Build and deployment order
 
-**Dependency order:** PREvents (new `RabbitMessageBus`), PRProtocol,
-PRTestEvents PR #6, then PRProxy and PRTestOrchestrator. Refresh the local
-`PRTestEvents-proxy:0.1-SNAPSHOT` artifact before building; old RPCEvent
-artifacts are incompatible. Production `ProxyCommunicator` traffic is unchanged.
+1. Build/publish **PREvents** (already migrated to `RabbitMessageBus`).
+2. Build/publish **PRProtocol-all** (typed communicators).
+3. Merge/build/publish **PRTestEvents PR #6**.
+4. Build/deploy **PRProxy PR #37**.
+5. Build/run **PRTestOrchestrator PR #27** using fresh matching JARs.
 
-## Scope
+Local Gradle dependency: `PRTestEvents-proxy:0.1-SNAPSHOT`. Replace stale
+Maven Local and test orchestrator `libs/` artifacts before building. This is
+a coordinated breaking migration; mixed old/new test messages are unsupported.
 
-This repository changes only PRProxy. The shared test request contracts are
-updated separately in PRTestEvents PR #6 and consumed by PRTestOrchestrator PR #27.
-PREvents already provides the new transport API.
-No mixed-version deployment is supported.
+The existing typed production auction, booster, trade and planet communication
+is unchanged by the test-only migration.
