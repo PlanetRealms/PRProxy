@@ -3,6 +3,7 @@ package com.planetrealms.proxy;
 import com.google.gson.Gson;
 import com.google.inject.Inject;
 import com.planetrealms.commons.data.DataSavingManager;
+import com.planetrealms.commons.logger.LokiLogSink;
 import com.planetrealms.protocol.logging.AudienceDebugLogger;
 import com.planetrealms.protocol.sound.PRSounds;
 import com.planetrealms.proxy.announcement.AnnouncementTask;
@@ -58,6 +59,7 @@ import org.slf4j.Logger;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.*;
@@ -108,15 +110,23 @@ public class PRProxy implements PRProtocolPlatform {
         this.dataDir = dataDir;
         this.logger = logger;
         this.serverId = PRProtocol.PROXY_SERVER_ID;
-        DEBUG_LOGGER = DebugLoggerFactory.create(logger, server, "PRProxy", DebugLevel.INFO);
-
+        
         INSTANCE = this;
         COMMONS = PRCommons.init(new PRCommons(Runnable::run));
+
+        this.registeredConfigs = PRAnnotationsReflection.registerConfigs(this.getClass().getClassLoader(), ConfigPropertyClass.class, this.getClass().getPackageName());
+
+        final LokiLogSink lokiLogSink = PRConfig.Loki.PUSH_URL.get() != null
+                ? new LokiLogSink(URI.create(PRConfig.Loki.PUSH_URL.get()), serverId, "PRProxy")
+                : null;
+        DEBUG_LOGGER = DebugLoggerFactory.create(logger, server, "PRProxy", DebugLevel.INFO, lokiLogSink);
+
         PROTOCOL = PRProtocol.init(new PRProtocol(
                 DEBUG_LOGGER,
                 serverId,
                 ProtocolServerType.PROXY
         ));
+        
         CommandAPI.onLoad(new CommandAPIVelocityConfig(server, this));
     }
 
@@ -126,7 +136,6 @@ public class PRProxy implements PRProtocolPlatform {
         this.gson = gsonFactory.withAnnotations(this.getClass().getClassLoader(), this.getClass().getPackageName()).create();
 
         this.fileLoader = new FileLoader(dataDir.toFile(), this.getClass().getClassLoader());
-        this.registeredConfigs = PRAnnotationsReflection.registerConfigs(this.getClass().getClassLoader(), ConfigPropertyClass.class, this.getClass().getPackageName());
         this.sounds = new PRSounds(
                 this.fileLoader,
                 new File(this.dataDir.toFile(), "sounds.json"),

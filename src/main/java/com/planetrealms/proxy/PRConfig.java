@@ -50,6 +50,10 @@ public class PRConfig extends ConfigPropertyClass {
         public static final ConfigProperty<String> EVENTS_EXCHANGE =
                 new ConfigProperty<>(String.class, "rabbitmq", "events-exchange");
     }
+    
+    public static class Loki {
+        public static final ConfigProperty<String> PUSH_URL = new ConfigProperty<>(String.class, "loki", "push-url");
+    }
 
     public static class KeepAlive {
         public static final ConfigProperty<Integer> INTERVAL = new ConfigProperty<>(Integer.class, "keep-alive", "interval");
